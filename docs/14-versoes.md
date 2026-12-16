@@ -159,3 +159,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 1.4 | 15/12/2026 | Respostas do dono: Nextcloud 35.0.4 e pasta de testes criada; D25 e D30 decididas; política de TI do trabalho permite instalar o DoNote |
 | 1.5 | 15/12/2026 | Início da v0.1: identificador `com.donote.desktop` (D54); Nextcloud de teste só no CI (D55); nada no notebook do trabalho na v0.1, medição do scrypt lá passa para a 0.7-06 (D56) |
 | 1.6 | 16/12/2026 | Documentação anonimizada: o usuário passa a ser "o dono"; dados pessoais saem do repositório para `CLAUDE.local.md` (D62) |
+| 1.7 | 16/12/2026 | Sem proteção contra captura de tela: sai a regra Z13 e a opção "Esconder em capturas de tela" (D64, substitui a D17) |

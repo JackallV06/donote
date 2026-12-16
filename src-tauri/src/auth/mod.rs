@@ -166,7 +166,7 @@ async fn run_login(
     })
 }
 
-/// Z15: anonymous window of the app, hidden from screen capture, hardened
+/// Z15: anonymous window of the app, hardened
 /// like the main one, with no access to the app's commands (the capability
 /// in `capabilities/default.json` names only the main window). Closing it
 /// cancels the login.
@@ -183,7 +183,6 @@ fn open_login_window(
         .title("DoNote")
         .inner_size(520.0, 720.0)
         .incognito(true)
-        .content_protected(true)
         .zoom_hotkeys_enabled(main.zoom_hotkeys_enabled)
         .on_navigation(allowed_in_login_window);
     // Same browser switches as the main window (rule 2: no SmartScreen, crash

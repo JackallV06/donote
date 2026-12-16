@@ -43,15 +43,6 @@ fn every_window_is_incognito() {
 }
 
 #[test]
-fn every_window_is_hidden_from_screen_capture() {
-    // Z13 / D17: on by default (SetWindowDisplayAffinity, sharingType = none).
-    let cfg = config();
-    for w in cfg["app"]["windows"].as_array().unwrap() {
-        assert_eq!(w["contentProtected"], true, "window {}", w["label"]);
-    }
-}
-
-#[test]
 fn webview2_keeps_tauri_defaults_and_turns_off_background_services() {
     // Z6 and rule 2: no crash reporter, no component downloads, no SmartScreen.
     let cfg = config();
