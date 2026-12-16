@@ -44,7 +44,6 @@ def k28():
             setrow("Senha do cofre", "Trocar a senha regrava só a chave protegida; as notas não mudam.", '<button class="btn sec sm-b">Trocar senha…</button>'),
             setrow("Chave de recuperação", "Pede a senha do cofre antes de mostrar.", '<button class="btn sec sm-b">Ver chave…</button>')])
          + grp("Proteção", [
-            setrow("Esconder o DoNote em capturas e compartilhamentos de tela", "Vale também para as suas próprias capturas e para o Teams ou o Zoom.", sw(True, "Esconder o DoNote em capturas e compartilhamentos de tela")),
             setrow("Limpar a área de transferência ao trancar", "Só se o conteúdo copiado veio do DoNote.", sw(True, "Limpar a área de transferência ao trancar")),
             setrow("Mostrar o título da nota nos lembretes", "O sistema guarda o histórico de notificações em disco, sem criptografia.", sw(False, "Mostrar o título da nota nos lembretes"))])
          + grp("Rede", [setrow("Redes que inspecionam HTTPS", "O DoNote não se conecta por elas, para proteger seu acesso ao Nextcloud. Alterações feitas nessas redes ficam guardadas criptografadas até uma rede segura.", f'<span class="row acc sm b" style="gap:6px;white-space:nowrap">{ic("check",14,2)}Rede atual segura</span>')]))

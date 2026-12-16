@@ -46,7 +46,7 @@ Se você precisar de uma tela ou de um estado que não está aqui, pare e pergun
 ### Acesso-07 Chave de recuperação
 - **Quando:** passo 7, logo depois de criar o cofre.
 - **Conteúdo:** caixa com a chave em blocos de 5 caracteres, fonte JetBrains Mono; "Copiar chave"; faixa de aviso; caixa "Guardei a chave de recuperação em um lugar seguro"; "Continuar".
-- **Regras:** a chave da imagem é ilustrativa. Não há "Voltar" depois que o cofre foi criado. A tela não pode ser capturada (Z13).
+- **Regras:** a chave da imagem é ilustrativa. Não há "Voltar" depois que o cofre foi criado.
 
 ### Acesso-08 Importar
 - **Quando:** passo 8.
@@ -142,7 +142,7 @@ Janela própria (`06-ui.md`, seção 9). Abre na última seção vista.
 Servidor (com "Conectado"), usuário, pasta do cofre ("Trocar pasta…" abre Acesso-05 em modo de troca); tipo de computador; lembrar o login; "Sair da conta…" (diálogo de Comp-25).
 
 ### Config-28 Segurança
-Trancar após (5, 15, 30 ou 60 minutos sem uso); trancar ao bloquear a tela; "Trancar ⌘L"; trocar senha; ver chave; esconder em capturas; limpar área de transferência; mostrar título nos lembretes; estado da rede (sem opção de liberar, D18). Rede insegura: a linha mostra "Rede atual insegura" em `--warning`.
+Trancar após (5, 15, 30 ou 60 minutos sem uso); trancar ao bloquear a tela; "Trancar ⌘L"; trocar senha; ver chave; limpar área de transferência; mostrar título nos lembretes; estado da rede (sem opção de liberar, D18). Rede insegura: a linha mostra "Rede atual insegura" em `--warning`.
 
 ### Config-29 Aparência
 Tema (Sistema, Claro, Escuro) em cartões com miniatura; tamanho do texto das notas; largura da coluna do editor; Animações (Seguir o sistema, Reduzidas), aplicada na hora; prévia com o texto de exemplo.

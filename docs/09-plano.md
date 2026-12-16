@@ -115,7 +115,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
   Aceite: o CI gera os instaladores; o app abre a janela "DoNote" com webview anônima, CSP restrita, fontes empacotadas, DevTools desligado em release, menu de contexto padrão desligado e atalhos do navegador desligados (D46).
 - **0.1-02 Teste do canário.** Tela provisória que mostra e edita um texto canário só na memória; varredura das pastas de `04-cofre-e-seguranca.md` no macOS e no Windows, em CI.
   Aceite: o canário passa nos dois sistemas; um teste de controle que grava o canário de propósito num arquivo reprova.
-- **0.1-03 O que o WebView grava.** Investigar e documentar o que o WebView2 e o WKWebView gravam em modo anônimo; desligar relatórios de falha (Z6); proteção contra captura de tela (Z13); cópia protegida na área de transferência (Z9).
+- **0.1-03 O que o WebView grava.** Investigar e documentar o que o WebView2 e o WKWebView gravam em modo anônimo; desligar relatórios de falha (Z6); cópia protegida na área de transferência (Z9).
   Aceite: `04-cofre-e-seguranca.md` atualizado com o que foi confirmado, desligado ou é impossível. O que não puder ser desligado vira decisão para o dono, com opções.
 - **0.1-04 Nextcloud de teste.** `tests/nextcloud/compose.yml` com o Nextcloud 35.0.4, a versão do servidor do dono.
   Aceite: sobe com um comando; o "[verificar]" da imagem em `05-nextcloud-webdav.md` resolvido.
@@ -156,7 +156,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
   Aceite: teste de integração com dois clientes no mesmo cofre.
 - **0.2-07 Senha e chave depois do primeiro uso.** Trocar a senha (com a atual ou com a chave), recuperar com a chave (`Acesso-11`), ver a chave de novo (diálogo de `Comp-25`).
   Aceite: trocar a senha altera só `identity.age`.
-- **0.2-08 Configurações, primeira parte.** Janela de configurações com Conta e Segurança no que já existe (`Config-27`, `Config-28`): lembrar o login, sair da conta (revoga), trancar após, trancar ao bloquear a tela, esconder em capturas, limpar a área de transferência.
+- **0.2-08 Configurações, primeira parte.** Janela de configurações com Conta e Segurança no que já existe (`Config-27`, `Config-28`): lembrar o login, sair da conta (revoga), trancar após, trancar ao bloquear a tela, limpar a área de transferência.
   Aceite: cada opção aplica na hora (D31); "Sair da conta" revoga a senha de aplicativo no servidor.
 
 **Fora desta entrega.** Notas e cadernos visíveis; importação (o passo 8 do primeiro uso leva a um estado provisório "Cofre criado").
