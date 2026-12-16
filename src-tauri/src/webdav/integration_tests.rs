@@ -1,0 +1,316 @@
+//! Every WebDAV operation and every error of docs/05 against the CI's test
+//! Nextcloud (tests/nextcloud/compose.yml, D55), inside `DoNote-testes`.
+//! Errors the Nextcloud cannot be made to give on demand (423, 5xx, a server
+//! that never answers) come from a tiny fake server on this computer.
+//! Run with:
+//!   cargo test --features integration --lib integration -- --test-threads=1
+
+use std::time::Duration;
+
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+
+use super::{Client, DavError, DavPath, Depth, Etag, Put, credentials};
+use crate::net;
+
+const BASE: &str = "http://127.0.0.1:8080";
+const USER: &str = "donote-test";
+const PASSWORD: &str = "donote-test-only-password";
+const TEST_FOLDER: &str = "DoNote-testes";
+
+fn path(p: &str) -> DavPath {
+    DavPath::parse(p).unwrap()
+}
+
+/// A client on `DoNote-testes`, emptied first.
+async fn fresh_vault(user: &str, password: &str) -> Client {
+    let creds = credentials(BASE, user, password);
+    let home = Client::connect(net::client(), &creds, &DavPath::root())
+        .await
+        .expect("connect");
+    let folder = path(TEST_FOLDER);
+    if let Ok(entries) = home.propfind(&folder, Depth::Zero).await
+        && let Some(etag) = &entries[0].etag
+    {
+        home.delete(&folder, etag).await.expect("clean test folder");
+    }
+    home.mkcol(&folder).await.expect("create test folder");
+    Client::connect(net::client(), &creds, &folder)
+        .await
+        .expect("connect to test folder")
+}
+
+async fn folder_etag(client: &Client, p: &DavPath) -> Etag {
+    client.propfind(p, Depth::Zero).await.expect("propfind")[0]
+        .etag
+        .clone()
+        .expect("folder etag")
+}
+
+#[tokio::test]
+async fn integration_webdav_every_operation() {
+    let vault = fresh_vault(USER, PASSWORD).await;
+    let notes = path("notes");
+
+    // MKCOL, and MKCOL of what exists.
+    vault.mkcol(&notes).await.expect("mkcol");
+    assert_eq!(vault.mkcol(&notes).await, Err(DavError::AlreadyExists));
+
+    // PUT create; a second create of the same name is refused (412).
+    let file = path("notes/0f8fad5b-d9cb-469f-a165-70867728950e.age");
+    let first = vec![1u8, 2, 3, 250];
+    let etag1 = vault
+        .put(&file, first.clone(), Put::Create)
+        .await
+        .expect("create")
+        .expect("etag after create");
+    assert_eq!(
+        vault.put(&file, vec![9], Put::Create).await,
+        Err(DavError::PreconditionFailed)
+    );
+
+    // GET returns the same bytes and ETag.
+    let download = vault.get(&file).await.expect("get");
+    assert_eq!(download.body, first);
+    assert_eq!(download.etag.as_ref(), Some(&etag1));
+
+    // PROPFIND Depth 0 on the file and Depth 1 on the folder.
+    let entry = &vault
+        .propfind(&file, Depth::Zero)
+        .await
+        .expect("propfind 0")[0];
+    assert_eq!(entry.path, file);
+    assert!(!entry.is_collection);
+    assert_eq!(entry.etag.as_ref(), Some(&etag1));
+    assert_eq!(entry.size, Some(4));
+    assert!(entry.file_id.is_some() && entry.last_modified.is_some());
+    let listing = vault
+        .propfind(&notes, Depth::One)
+        .await
+        .expect("propfind 1");
+    assert_eq!(listing.len(), 2);
+    assert_eq!(listing[0].path, notes);
+    assert!(listing[0].is_collection);
+    assert_eq!(listing[1].path, file);
+
+    // The folder ETag changes when a file inside changes (docs/09, 0.1-06),
+    // also for the vault folder above it.
+    let notes_before = folder_etag(&vault, &notes).await;
+    let vault_before = folder_etag(&vault, &DavPath::root()).await;
+
+    // PUT replace with the right ETag; with the old one it is a conflict.
+    let etag2 = vault
+        .put(&file, vec![4, 5, 6], Put::Replace(&etag1))
+        .await
+        .expect("replace")
+        .expect("etag after replace");
+    assert_ne!(etag1, etag2);
+    assert_eq!(
+        vault.put(&file, vec![7], Put::Replace(&etag1)).await,
+        Err(DavError::PreconditionFailed)
+    );
+    assert_ne!(folder_etag(&vault, &notes).await, notes_before);
+    assert_ne!(folder_etag(&vault, &DavPath::root()).await, vault_before);
+
+    // DELETE with the old ETag is a conflict; with the current one it goes.
+    assert_eq!(
+        vault.delete(&file, &etag1).await,
+        Err(DavError::PreconditionFailed)
+    );
+    vault.delete(&file, &etag2).await.expect("delete");
+    assert_eq!(vault.get(&file).await, Err(DavError::NotFound));
+    assert_eq!(
+        vault.propfind(&file, Depth::Zero).await,
+        Err(DavError::NotFound)
+    );
+
+    // MKCOL and PUT into a folder that does not exist (409).
+    assert_eq!(
+        vault.mkcol(&path("nada/dentro")).await,
+        Err(DavError::ParentNotFound)
+    );
+    assert_eq!(
+        vault
+            .put(&path("attachments/x.age"), vec![1], Put::Create)
+            .await,
+        Err(DavError::ParentNotFound)
+    );
+    // The app never deletes the vault folder itself.
+    assert_eq!(
+        vault.delete(&DavPath::root(), &etag2).await,
+        Err(DavError::Forbidden)
+    );
+}
+
+#[tokio::test]
+async fn integration_webdav_names_are_encoded() {
+    let vault = fresh_vault(USER, PASSWORD).await;
+    let odd = path("pasta com espaço/ação #1 ?%.age");
+    vault.mkcol(&path("pasta com espaço")).await.expect("mkcol");
+    vault
+        .put(&odd, vec![42], Put::Create)
+        .await
+        .expect("put odd name");
+    let listing = vault
+        .propfind(&path("pasta com espaço"), Depth::One)
+        .await
+        .expect("propfind");
+    assert_eq!(listing[1].path, odd);
+}
+
+#[tokio::test]
+async fn integration_webdav_unauthorized() {
+    let creds = credentials(BASE, USER, "senha-errada");
+    let client = Client::new(net::client(), &creds, USER, &path(TEST_FOLDER)).unwrap();
+    assert_eq!(
+        client.propfind(&DavPath::root(), Depth::Zero).await,
+        Err(DavError::Unauthorized)
+    );
+    assert_eq!(
+        Client::connect(net::client(), &creds, &DavPath::root())
+            .await
+            .err(),
+        Some(DavError::Unauthorized)
+    );
+}
+
+#[tokio::test]
+async fn integration_webdav_forbidden_name() {
+    // The Nextcloud refuses some names (`.htaccess`) with 403.
+    let vault = fresh_vault(USER, PASSWORD).await;
+    assert_eq!(
+        vault.put(&path(".htaccess"), vec![1], Put::Create).await,
+        Err(DavError::Forbidden)
+    );
+}
+
+#[tokio::test]
+async fn integration_webdav_insufficient_storage() {
+    // A second user with a 1 MB quota; created by the admin test user.
+    const OTHER: &str = "donote-cota";
+    const OTHER_PASSWORD: &str = "Cota-de-teste-do-DoNote-7319";
+    let admin = net::client();
+    let created = admin
+        .post(format!("{BASE}/ocs/v1.php/cloud/users"))
+        .basic_auth(USER, Some(PASSWORD))
+        .header("OCS-APIREQUEST", "true")
+        .form(&[("userid", OTHER), ("password", OTHER_PASSWORD)])
+        .send()
+        .await
+        .expect("create user");
+    assert!(created.status().is_success(), "create user");
+    let quota = admin
+        .put(format!("{BASE}/ocs/v1.php/cloud/users/{OTHER}"))
+        .basic_auth(USER, Some(PASSWORD))
+        .header("OCS-APIREQUEST", "true")
+        .form(&[("key", "quota"), ("value", "1048576")])
+        .send()
+        .await
+        .expect("set quota");
+    assert!(quota.status().is_success(), "set quota");
+
+    let vault = fresh_vault(OTHER, OTHER_PASSWORD).await;
+    assert_eq!(
+        vault
+            .put(&path("grande.age"), vec![0u8; 2 * 1024 * 1024], Put::Create)
+            .await,
+        Err(DavError::InsufficientStorage)
+    );
+}
+
+/// A fake server on this computer that answers every request with `status`
+/// (or never answers, with `None`).
+async fn fake_server(status: Option<&'static str>) -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut socket, _)) = listener.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                read_request(&mut socket).await;
+                match status {
+                    Some(status) => {
+                        let answer = format!(
+                            "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                        );
+                        let _ = socket.write_all(answer.as_bytes()).await;
+                    }
+                    None => tokio::time::sleep(Duration::from_secs(120)).await,
+                }
+            });
+        }
+    });
+    address
+}
+
+/// Reads headers and body, so the client never sees a reset mid-upload.
+async fn read_request(socket: &mut tokio::net::TcpStream) {
+    let mut data = Vec::new();
+    let mut buffer = [0u8; 4096];
+    loop {
+        let Ok(n) = socket.read(&mut buffer).await else {
+            return;
+        };
+        if n == 0 {
+            return;
+        }
+        data.extend_from_slice(&buffer[..n]);
+        if let Some(end) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+            let headers = String::from_utf8_lossy(&data[..end]).to_ascii_lowercase();
+            let length: usize = headers
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .and_then(|v| v.trim().parse().ok())
+                .unwrap_or(0);
+            if data.len() >= end + 4 + length {
+                return;
+            }
+        }
+    }
+}
+
+fn fake_client(address: &str, http: reqwest::Client) -> Client {
+    Client::new(
+        http,
+        &credentials(address, USER, PASSWORD),
+        USER,
+        &path(TEST_FOLDER),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn integration_webdav_locked_and_server_errors() {
+    let locked = fake_client(&fake_server(Some("423 Locked")).await, net::client());
+    assert_eq!(
+        locked.put(&path("a.age"), vec![1; 1000], Put::Create).await,
+        Err(DavError::Locked)
+    );
+    let down = fake_client(
+        &fake_server(Some("503 Service Unavailable")).await,
+        net::client(),
+    );
+    assert_eq!(down.get(&path("a.age")).await, Err(DavError::Server(503)));
+    assert_eq!(
+        down.propfind(&DavPath::root(), Depth::Zero).await,
+        Err(DavError::Server(503))
+    );
+}
+
+#[tokio::test]
+async fn integration_webdav_timeout_and_no_connection() {
+    let slow = net::builder()
+        .timeout(Duration::from_millis(500))
+        .build()
+        .unwrap();
+    let silent = fake_client(&fake_server(None).await, slow);
+    assert_eq!(
+        silent.get(&path("a.age")).await,
+        Err(DavError::NoConnection)
+    );
+    // Nothing listens on this port.
+    let nobody = fake_client("http://127.0.0.1:9", net::client());
+    assert_eq!(nobody.mkcol(&path("x")).await, Err(DavError::NoConnection));
+}

@@ -66,6 +66,7 @@ Status possíveis: **decidido pelo dono** (só muda com autorização dele), **p
 | D58 | Toda cópia do app passa pelo núcleo, com as marcas que excluem o texto do histórico e da nuvem (Windows) e dos gerenciadores de área de transferência (macOS); recortar só remove o texto depois da cópia confirmada | Proposta | Z9 e regra 5 |
 | D59 | Tipos do IPC gerados pelo `tauri-specta` 2.0.0-rc.30, versão fixada: não existe versão estável para o Tauri 2 | Proposta | O `CLAUDE.md` pede o `tauri-specta`; a versão RC é a única compatível. O CI reprova tipos desatualizados |
 | D62 | Repositório sem dado pessoal do dono: nos documentos ele é "o dono"; nome, profissão e preferências ficam em `CLAUDE.local.md`, que não é versionado; commits só com o e-mail noreply do GitHub | Decidido pelo dono (16/12/2026) | Permite tornar o repositório público sem expor quem o usa. Vale também para commits, PRs, issues e notas de release |
+| D63 | WebDAV: o endereço dos arquivos usa o identificador da conta, perguntado ao servidor (`ocs/v2.php/cloud/user`), e não o `loginName` do Login Flow; a resposta 409 (pasta que deveria conter o item não existe) é tratada como "pasta do cofre não encontrada" | Proposta | Sem isso, quem entra com e-mail ou por login único teria todo acesso negado. O 409 só aparece se `notes/` ou `attachments/` sumirem, o que equivale a cofre apagado ou movido |
 
 ## Versões das dependências
 

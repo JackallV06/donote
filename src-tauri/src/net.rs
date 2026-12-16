@@ -59,16 +59,20 @@ pub fn tls_config() -> rustls::ClientConfig {
 
 /// The app's client. HTTPS only, except plain HTTP to this computer when the
 /// `integration` feature is on (the test Nextcloud of the CI, D55).
+/// Timeouts of docs/05: 10 s to connect, 30 s per request.
 pub fn client() -> reqwest::Client {
+    builder().build().expect("HTTP client")
+}
+
+/// The settings of `client()`, for tests that need other timeouts.
+pub fn builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .tls_backend_preconfigured(tls_config())
         .https_only(!cfg!(feature = "integration"))
         .user_agent(user_agent())
-        .connect_timeout(Duration::from_secs(15))
-        .timeout(Duration::from_secs(60))
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
         .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .expect("HTTP client")
 }
 
 /// Maps a transport error. A certificate problem is "insecure network";
