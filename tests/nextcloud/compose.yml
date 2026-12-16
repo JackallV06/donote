@@ -2,12 +2,14 @@
 #   docker compose -f tests/nextcloud/compose.yml up -d --wait
 # Same version as the owner's server (docs/05-nextcloud-webdav.md). The digest pins
 # the exact image; change version and digest together.
+# Pulled from the AWS mirror of the official Docker images (same digest as on
+# Docker Hub), because Docker Hub refuses pulls from GitHub runners at times.
 # The credentials below exist only in this throwaway container.
 name: donote-nextcloud-test
 
 services:
   nextcloud:
-    image: nextcloud:35.0.4-apache@sha256:f5c16074b7ddf0b82f2a66083470067198480dfdf20eb3026b832cb0b70922f0
+    image: public.ecr.aws/docker/library/nextcloud:35.0.4-apache@sha256:f5c16074b7ddf0b82f2a66083470067198480dfdf20eb3026b832cb0b70922f0
     ports:
       - "127.0.0.1:8080:80"
     environment:
