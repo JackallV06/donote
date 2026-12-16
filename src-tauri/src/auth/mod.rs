@@ -178,14 +178,21 @@ fn open_login_window(
     if let Some(old) = app.get_webview_window(LOGIN_WINDOW) {
         let _ = old.destroy();
     }
-    let window = WebviewWindowBuilder::new(app, LOGIN_WINDOW, WebviewUrl::External(url))
+    let main = main_window_config(app.config()).ok_or(LoginError::Unexpected)?;
+    let mut builder = WebviewWindowBuilder::new(app, LOGIN_WINDOW, WebviewUrl::External(url))
         .title("DoNote")
         .inner_size(520.0, 720.0)
         .incognito(true)
         .content_protected(true)
-        .on_navigation(allowed_in_login_window)
-        .build()
-        .map_err(|_| LoginError::Unexpected)?;
+        .zoom_hotkeys_enabled(main.zoom_hotkeys_enabled)
+        .on_navigation(allowed_in_login_window);
+    // Same browser switches as the main window (rule 2: no SmartScreen, crash
+    // reports or background traffic). WebView2 also refuses a second window
+    // whose switches differ from the first one's.
+    if let Some(args) = &main.additional_browser_args {
+        builder = builder.additional_browser_args(args);
+    }
+    let window = builder.build().map_err(|_| LoginError::Unexpected)?;
     crate::security::harden_webview(&window).map_err(|_| LoginError::Unexpected)?;
     window.on_window_event(move |event| {
         if matches!(
@@ -196,6 +203,10 @@ fn open_login_window(
         }
     });
     Ok(())
+}
+
+fn main_window_config(config: &tauri::Config) -> Option<&tauri::utils::config::WindowConfig> {
+    config.app.windows.iter().find(|w| w.label == "main")
 }
 
 /// The login page may go to other HTTPS sites (single sign-on), never to
@@ -260,6 +271,17 @@ mod tests {
         assert!(!ok("http://nuvem.exemplo.com.br/login"));
         assert!(!ok("file:///C:/Windows"));
         assert!(!ok("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn login_window_takes_the_main_window_browser_switches() {
+        let config: tauri::Config =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let main = main_window_config(&config).expect("main window in tauri.conf.json");
+        let args = main.additional_browser_args.as_deref().unwrap_or_default();
+        assert!(args.contains("msSmartScreenProtection"));
+        assert!(args.contains("--disable-crash-reporter"));
+        assert!(args.contains("--disable-background-networking"));
     }
 
     #[test]
