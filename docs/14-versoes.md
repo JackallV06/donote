@@ -134,6 +134,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `tauri-specta` / `specta` / `specta-typescript` | =2.0.0-rc.30 / =2.0.0-rc.29 / =0.0.16 (sem versão estável para o Tauri 2, D59) | v0.1 (0.1-03) |
 | `reqwest` / `rustls` / `webpki-roots` | =0.13.5 (sem as raízes do sistema) / 0.23 com `aws-lc-rs` / =1.0.12 | v0.1 (0.1-05) |
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
+| `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
 | CodeMirror | | v0.1 |
 | `tantivy` | | v0.4 |

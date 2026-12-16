@@ -39,9 +39,12 @@ zeroize = "=1.9.2"
 url = "2.5"
 tokio = { version = "1", features = ["time", "sync", "macros"] }
 thiserror = "2"
+# WebDAV multistatus answers (docs/05). Pre-1.0: version pinned.
+quick-xml = "=0.42.0"
+percent-encoding = "2.3"
 
 [dev-dependencies]
-tokio = { version = "1", features = ["rt", "macros", "time", "test-util"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "test-util", "net", "io-util"] }
 # Integration tests only: a browser-like client with cookies (auth/integration_tests.rs).
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "cookies", "form", "json"] }
 base64 = "0.22"

@@ -7,6 +7,7 @@ mod canary;
 mod commands;
 mod net;
 mod security;
+mod webdav;
 
 use tauri::Manager;
 
