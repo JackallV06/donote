@@ -1,3 +1,4 @@
+import "./app/freezePrototype";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
