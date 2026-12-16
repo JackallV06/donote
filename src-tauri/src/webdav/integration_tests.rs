@@ -1,5 +1,6 @@
 //! Every WebDAV operation and every error of docs/05 against the CI's test
-//! Nextcloud (tests/nextcloud/compose.yml, D55), inside `DoNote-testes`.
+//! Nextcloud (tests/nextcloud/compose.yml, D55), inside `DoNote-testes` (and a
+//! folder another test account shares read-only, for the 403).
 //! Errors the Nextcloud cannot be made to give on demand (423, 5xx, a server
 //! that never answers) come from a tiny fake server on this computer.
 //! Run with:
@@ -130,20 +131,17 @@ async fn integration_webdav_every_operation() {
         Err(DavError::NotFound)
     );
 
-    // MKCOL and PUT into a folder that does not exist: the Nextcloud answers
-    // 404 to MKCOL (not the 409 of RFC 4918); either one means "the folder
-    // is gone" (D63).
+    // A folder that should hold the item is missing: the Nextcloud answers
+    // 409 to MKCOL and 404 to PUT; for the sync both mean "folder gone" (D63).
     assert_eq!(
         vault.mkcol(&path("nada/dentro")).await,
-        Err(DavError::NotFound)
+        Err(DavError::ParentNotFound)
     );
-    let put = vault
-        .put(&path("attachments/x.age"), vec![1], Put::Create)
-        .await;
-    eprintln!("PUT into a missing folder: {put:?}");
-    assert!(
-        matches!(put, Err(DavError::NotFound | DavError::ParentNotFound)),
-        "{put:?}"
+    assert_eq!(
+        vault
+            .put(&path("attachments/x.age"), vec![1], Put::Create)
+            .await,
+        Err(DavError::NotFound)
     );
     // The app never deletes the vault folder itself.
     assert_eq!(
@@ -184,35 +182,83 @@ async fn integration_webdav_unauthorized() {
     );
 }
 
-#[tokio::test]
-async fn integration_webdav_forbidden_name() {
-    // The Nextcloud refuses some names (`.htaccess`) with 403.
-    let vault = fresh_vault(USER, PASSWORD).await;
-    assert_eq!(
-        vault.put(&path(".htaccess"), vec![1], Put::Create).await,
-        Err(DavError::Forbidden)
-    );
+/// Creates an account (the test user is an admin of the test Nextcloud).
+async fn create_user(user: &str, password: &str) {
+    let created = net::client()
+        .post(format!("{BASE}/ocs/v1.php/cloud/users"))
+        .basic_auth(USER, Some(PASSWORD))
+        .header("OCS-APIREQUEST", "true")
+        .form(&[("userid", user), ("password", password)])
+        .send()
+        .await
+        .expect("create user");
+    assert!(created.status().is_success(), "create user");
 }
 
+#[tokio::test]
+async fn integration_webdav_forbidden() {
+    // Another account shares a folder read-only with the test user: writing
+    // in it is refused with 403.
+    const OWNER: &str = "donote-dona-da-pasta";
+    const OWNER_PASSWORD: &str = "Pasta-de-teste-do-DoNote-5521";
+    const SHARED: &str = "Somente-leitura-DoNote";
+    create_user(OWNER, OWNER_PASSWORD).await;
+    let owner = Client::connect(
+        net::client(),
+        &credentials(BASE, OWNER, OWNER_PASSWORD),
+        &DavPath::root(),
+    )
+    .await
+    .expect("connect owner");
+    match owner.mkcol(&path(SHARED)).await {
+        Ok(()) | Err(DavError::AlreadyExists) => {}
+        Err(e) => panic!("mkcol shared: {e}"),
+    }
+    let share = net::client()
+        .post(format!(
+            "{BASE}/ocs/v2.php/apps/files_sharing/api/v1/shares"
+        ))
+        .basic_auth(OWNER, Some(OWNER_PASSWORD))
+        .header("OCS-APIREQUEST", "true")
+        .form(&[
+            ("path", format!("/{SHARED}").as_str()),
+            ("shareType", "0"),
+            ("shareWith", USER),
+            ("permissions", "1"),
+        ])
+        .send()
+        .await
+        .expect("share");
+    assert!(share.status().is_success(), "share: {}", share.status());
+
+    let reader = Client::connect(
+        net::client(),
+        &credentials(BASE, USER, PASSWORD),
+        &path(SHARED),
+    )
+    .await
+    .expect("connect to the shared folder");
+    assert!(
+        reader.propfind(&DavPath::root(), Depth::Zero).await.is_ok(),
+        "the share is visible"
+    );
+    assert_eq!(
+        reader.put(&path("x.age"), vec![1], Put::Create).await,
+        Err(DavError::Forbidden)
+    );
+    assert_eq!(reader.mkcol(&path("notes")).await, Err(DavError::Forbidden));
+}
 #[tokio::test]
 async fn integration_webdav_insufficient_storage() {
     // A second user with a 1 MB quota; created by the admin test user.
     const OTHER: &str = "donote-cota";
     const OTHER_PASSWORD: &str = "Cota-de-teste-do-DoNote-7319";
-    let admin = net::client();
-    let created = admin
-        .post(format!("{BASE}/ocs/v1.php/cloud/users"))
-        .basic_auth(USER, Some(PASSWORD))
-        .header("OCS-APIREQUEST", "true")
-        .form(&[("userid", OTHER), ("password", OTHER_PASSWORD)])
-        .send()
-        .await
-        .expect("create user");
-    assert!(created.status().is_success(), "create user");
+    create_user(OTHER, OTHER_PASSWORD).await;
+
     // The folder first: over its quota, the Nextcloud refuses even MKCOL
     // (507), and the new account's sample files may already fill 1 MB.
     let vault = fresh_vault(OTHER, OTHER_PASSWORD).await;
-    let quota = admin
+    let quota = net::client()
         .put(format!("{BASE}/ocs/v1.php/cloud/users/{OTHER}"))
         .basic_auth(USER, Some(PASSWORD))
         .header("OCS-APIREQUEST", "true")
