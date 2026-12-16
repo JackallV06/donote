@@ -79,7 +79,9 @@ jobs:
             rust_targets: x86_64-pc-windows-msvc
             bundles: nsis
             files: nsis/*.exe
-          - os: macos-latest
+          # Intel Mac: the Apple-chip runners were often not available
+          # (capacity). The universal build runs on both kinds of Mac.
+          - os: macos-15-intel
             target: universal-apple-darwin
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundles: app,dmg
