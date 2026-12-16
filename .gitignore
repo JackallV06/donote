@@ -1,0 +1,25 @@
+# Dependências e builds
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Editores e sistema
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Configurações locais do Claude Code
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Segredos: nunca versionar
+.env
+.env.*
+*.key
+chave*.txt
+
+# TypeScript build info
+*.tsbuildinfo

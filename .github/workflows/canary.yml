@@ -1,0 +1,60 @@
+# Canary test (docs/04-cofre-e-seguranca.md, "Teste do canário"; CLAUDE.md rule 8).
+# Runs on Windows and macOS on every pull request that touches code, and on main.
+# First a control run that must find a canary written on purpose; then the
+# canary build of the app, with the disk scanned while it is open and after it
+# closes.
+name: Canary
+
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canary-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canary:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: canary
+      - run: pnpm install --frozen-lockfile
+      - name: Build the canary version of the app
+        run: pnpm build:canary
+      - name: Control (the scan must find a canary written on purpose)
+        run: pnpm test:canary --control
+      - name: Canary
+        run: pnpm test:canary
+      - name: Protected clipboard on the real system clipboard (Z9)
+        if: ${{ !cancelled() }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored --test-threads=1 clipboard
+      - name: Canary with a forced page crash (Z6, Windows only)
+        # Runs even if the clipboard step failed, so one result never hides the other.
+        if: runner.os == 'Windows' && !cancelled()
+        run: pnpm test:canary --crash

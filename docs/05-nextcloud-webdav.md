@@ -1,0 +1,64 @@
+# Acesso ao Nextcloud
+
+Documentação oficial: Nextcloud Developer Manual, seções "Login Flow" e "WebDAV" (Basic APIs, Versions, Chunked file upload). Servidor do dono: Nextcloud 35.0.4 (informado em 15/12/2026). Requisito mínimo do DoNote: Nextcloud 35, registrado em `14-versoes.md`; o Nextcloud de teste em Docker usa a mesma versão: imagem oficial `nextcloud:35.0.4-apache`, fixada pelo digest em `tests/nextcloud/compose.yml` (confirmado na 0.1-04, 16/12/2026). Roda só no CI (D55), com banco SQLite e usuário de teste descartável; o CI confere a versão e o WebDAV a cada PR.
+
+Testes no servidor real usam só a pasta de testes que o dono criou para isso, nunca a pasta do cofre definitivo. A pasta se chama `DoNote-testes` (confirmado em 16/12/2026). O código de teste recusa qualquer caminho fora dela. O nome `DoNote`, padrão sugerido para o cofre, fica livre para o cofre definitivo.
+
+## Login (Login Flow v2)
+
+1. `POST https://<servidor>/index.php/login/v2` com `User-Agent: DoNote (macOS)` ou `DoNote (Windows)`. O Nextcloud usa esse nome para identificar a senha de aplicativo nas configurações de segurança do usuário.
+2. A resposta traz `login` (URL da página de login) e `poll` (`token` e `endpoint`).
+3. Abrir `login` numa janela anônima do próprio app (Z15). O usuário entra com usuário, senha e segundo fator, se houver, e aprova o acesso.
+4. Enquanto isso, o núcleo faz `POST` em `poll.endpoint` com o `token` a cada 2 segundos. O token vale 20 minutos. Quando o usuário aprova, a resposta traz `server`, `loginName` e `appPassword`.
+5. Se "Lembrar o login neste computador" estiver ligado, guardar `appPassword` no keyring com a chave `DoNote/<servidor>/<loginName>`. Se estiver desligado, a senha fica só na memória e é revogada ao sair do app.
+6. Sair da conta, ou sair do app ("Sair do DoNote", ⌘Q) sem lembrar login. Fechar a janela não conta: o app continua na bandeja ou na barra de menus com a sessão ativa. Para revogar: `DELETE https://<servidor>/ocs/v2.php/core/apppassword` com o cabeçalho `OCS-APIREQUEST: true`, autenticado com a própria senha de aplicativo. Depois, apagar do keyring.
+
+Se o app fechar sem conseguir revogar (queda, falta de rede), a senha de aplicativo continua válida no Nextcloud até ser removida em Configurações pessoais, Segurança, onde aparece com o nome "DoNote (Windows)" ou "DoNote (macOS)". O app não guarda essa senha para revogar depois, porque isso contrariaria "não lembrar login"; a ajuda explica como removê-la à mão.
+
+Autenticação de todas as chamadas: HTTP Basic com `loginName` e `appPassword`.
+
+## Endereços
+
+- Arquivos: `https://<servidor>/remote.php/dav/files/<usuário>/<pasta do cofre>/...`
+- Versões de um arquivo: `https://<servidor>/remote.php/dav/versions/<usuário>/versions/<fileid>`
+- Nomes de arquivo e pasta sempre com percent-encoding.
+
+## Operações usadas
+
+| Operação | Uso no DoNote | Cabeçalhos |
+|---|---|---|
+| `PROPFIND` `Depth: 0` | ETag de uma pasta ou arquivo; verificação periódica | Pedir `d:getetag`, `d:getlastmodified`, `d:getcontentlength`, `oc:fileid` |
+| `PROPFIND` `Depth: 1` | Listar `notes/` e `attachments/` | Idem |
+| `GET` | Baixar arquivo cifrado | |
+| `PUT` | Salvar arquivo existente | `If-Match: <etag>` |
+| `PUT` | Criar arquivo novo | `If-None-Match: *` |
+| `DELETE` | Esvaziar lixeira, apagar anexo órfão | `If-Match: <etag>` |
+| `MKCOL` | Criar a pasta do cofre, `notes/`, `attachments/` | |
+| `PROPFIND` em versões | Listar versões de uma nota | O nome de cada item é o timestamp da versão |
+| `GET` em versão | Baixar uma versão antiga para mostrar ou restaurar | |
+
+Restaurar versão: o DoNote baixa a versão antiga, decifra, mostra e, se o usuário confirmar, salva o conteúdo com um `PUT` comum (D13). Não usa a pasta `restore` do Nextcloud, para o fluxo de ETag e índice ser o mesmo de um salvamento.
+
+Anexos acima de 10 MB usam upload em partes (chunking v2 do Nextcloud). [verificar na v0.5 os limites do servidor do dono]
+
+## Erros
+
+| Resposta | Significado para o DoNote | O que o app faz |
+|---|---|---|
+| 401 | Senha de aplicativo revogada ou inválida | Pausa envios, mantém a fila, pede novo login |
+| 403 | Sem permissão na pasta | Mostra erro com o caminho; não tenta de novo |
+| 404 em arquivo | Arquivo apagado em outro computador | Remove do `store` e do índice; se a nota estava aberta com alterações, recria como cópia de conflito |
+| 404 na pasta do cofre | Pasta renomeada ou apagada | Erro "cofre não encontrado" com opção de escolher outra pasta |
+| 412 | ETag mudou: conflito | Fluxo de conflito (`03-arquitetura.md`) |
+| 423 | Arquivo bloqueado no servidor | Tenta de novo em 30 s; estado "não enviado" |
+| 507 | Sem espaço | Aviso de espaço, fila mantida |
+| 5xx, timeout, sem rede | Servidor ou rede fora do ar | Fila mantida, novas tentativas após 2, 4, 8… até 60 s |
+| Certificado não confiável | Intermediário na conexão (rede corporativa) ou certificado inválido | Recusa conectar e explica (D18) |
+
+Timeouts: 10 s para conectar, 30 s por requisição (exceto upload em partes).
+
+## TLS
+
+O cliente HTTP usa só a lista pública de autoridades certificadoras embutida no app (`webpki-roots`) e ignora autoridades instaladas no sistema. Uma rede corporativa que inspeciona HTTPS instala a própria autoridade no Windows; se o DoNote confiasse nela, a senha de aplicativo passaria pelo equipamento de inspeção. Consequência: numa rede assim, o DoNote não conecta e diz por quê; as alterações feitas vão para a fila criptografada (D28). Decidido em D18. Não há opção para liberar essas redes na v1.
+
+Servidores com certificado autoassinado ficam fora da v1. Se for o caso do dono, adicionar fixação do certificado na primeira conexão.

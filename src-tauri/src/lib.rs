@@ -1,0 +1,44 @@
+//! DoNote core. Owns the data, the network and the disk; the webview only shows
+//! what the core sends it (docs/03-arquitetura.md).
+
+#[cfg(feature = "canary")]
+mod canary;
+mod commands;
+mod security;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    security::harden_process();
+
+    let specta = commands::specta_builder();
+
+    let builder = tauri::Builder::default()
+        .manage(security::clipboard::ClipboardState::default())
+        .setup(|app| {
+            security::harden_webviews(app)?;
+            #[cfg(feature = "canary")]
+            canary::start(app.handle());
+            Ok(())
+        });
+
+    // The canary build adds its test commands to the shipped ones.
+    #[cfg(feature = "canary")]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        commands::clipboard_copy_text,
+        canary::canary_note_text,
+        canary::canary_report_edit
+    ]);
+    #[cfg(not(feature = "canary"))]
+    let builder = builder.invoke_handler(specta.invoke_handler());
+    #[cfg(feature = "canary")]
+    drop(specta);
+
+    builder
+        .build(tauri::generate_context!())
+        .expect("error while building DoNote")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                security::on_exit();
+            }
+        });
+}

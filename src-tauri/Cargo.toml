@@ -1,0 +1,58 @@
+[package]
+name = "donote"
+version = "0.1.0"
+description = "DoNote: notas em Markdown criptografadas no Nextcloud"
+edition = "2024"
+publish = false
+
+[lib]
+# The `_lib` suffix avoids a name clash between the lib and the bin on Windows
+# (https://github.com/rust-lang/cargo/issues/8519).
+name = "donote_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Canary build for the zero-disk test (story 0.1-02). Never in shipped builds.
+canary = []
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+specta-typescript = "=0.0.16"
+
+[target.'cfg(windows)'.dependencies]
+# Same versions as Tauri's own WebView2 binding (wry); update together with Tauri.
+webview2-com = "=0.39.1"
+windows-core = "=0.62.2"
+windows = { version = "=0.62.2", features = [
+  "Win32_Foundation",
+  "Win32_System_DataExchange",
+  "Win32_System_ErrorReporting",
+  "Win32_System_Memory",
+  "Win32_System_Ole",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+# Same versions as Tauri's own AppKit binding (tao); update together with Tauri.
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSPasteboard"] }
+objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSString", "NSData"] }
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

@@ -1,0 +1,85 @@
+/*
+ * Design tokens from docs/06-ui.md, sections 2 and 3 (source: docs/telas/gerador/tokens.py).
+ * Light theme "Papel e musgo", dark theme "Noturna" (D21). The app follows the system theme.
+ * Change values only together with the docs.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --font-ui: "Hanken Grotesk Variable", system-ui, sans-serif;
+  --font-note: "Literata Variable", Georgia, serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+
+  --bg-sidebar: #e6ebe5;
+  --bg-list: #f4f6f2;
+  --bg-editor: #ffffff;
+  --bg-raised: #ffffff;
+  --bg-sunken: #eef2ee;
+  --hover: #dce3dc;
+  --hover-list: #eaeee9;
+  --selected: #ffffff;
+  --selected-ring: #c3cec6;
+  --border: #dce2db;
+  --border-strong: #c9d3cb;
+  --field-border: #7d8982;
+  --text: #1c2622;
+  --text-muted: #55625c;
+  --text-subtle: #66726c;
+  --accent: #0e6b63;
+  --accent-hover: #0a524c;
+  --on-accent: #ffffff;
+  --accent-soft: #dcebe7;
+  --accent-text: #0b5d56;
+  --warning: #8f5407;
+  --warning-soft: #fbf0dc;
+  --warning-border: #e5c48a;
+  --danger: #a3361f;
+  --danger-soft: #fbe8e3;
+  --danger-border: #e9b3a6;
+  --diff-add: #e3f0ec;
+  --diff-del: #fbebdd;
+  --code-bg: #eef2ee;
+  --mark: #fbe7a8;
+  --overlay: rgba(20, 28, 25, 0.38);
+  --shadow: 0 12px 32px rgba(20, 28, 25, 0.16), 0 2px 6px rgba(20, 28, 25, 0.08);
+  --chip: #e6ebe5;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-sidebar: #1d2129;
+    --bg-list: #1a1d24;
+    --bg-editor: #171a21;
+    --bg-raised: #262b35;
+    --bg-sunken: #13161c;
+    --hover: #262b35;
+    --hover-list: #22262f;
+    --selected: #2c3340;
+    --selected-ring: #3a4150;
+    --border: #2a303b;
+    --border-strong: #343a47;
+    --field-border: #6b7488;
+    --text: #e4e7ec;
+    --text-muted: #a3abb9;
+    --text-subtle: #8790a0;
+    --accent: #8ea8ff;
+    --accent-hover: #a9bdff;
+    --on-accent: #10131a;
+    --accent-soft: #26304a;
+    --accent-text: #a9bdff;
+    --warning: #f0b357;
+    --warning-soft: #2b2418;
+    --warning-border: #5a4520;
+    --danger: #f59a7a;
+    --danger-soft: #33201b;
+    --danger-border: #6a3a2c;
+    --diff-add: #1f2a45;
+    --diff-del: #3a2a1a;
+    --code-bg: #262b35;
+    --mark: #5a4a16;
+    --overlay: rgba(6, 8, 12, 0.55);
+    --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    --chip: #262b35;
+  }
+}

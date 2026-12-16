@@ -1,0 +1,176 @@
+/* DoNote: movimento de referência. Especificação: docs/13-movimento.md.
+   Só transform e opacity, salvo as exceções da seção 6. Entrada desacelera, saída acelera e é mais curta.
+   Ações frequentes de teclado não animam. [data-motion="reduced"] no <html> troca deslocamento por esmaecimento. */
+
+:root {
+  --k: 1; /* multiplicador de tempo. 1 no app; 5 na câmera lenta (só build de desenvolvimento). */
+  --d-micro: calc(100ms * var(--k));
+  --d-fast: calc(150ms * var(--k));
+  --d-base: calc(200ms * var(--k));
+  --d-slow: calc(260ms * var(--k));
+  --d-decay: calc(900ms * var(--k));
+  --e-enter: cubic-bezier(.16, 1, .3, 1);
+  --e-exit: cubic-bezier(.4, 0, 1, 1);
+  --e-move: cubic-bezier(.65, 0, .35, 1);
+}
+
+/* ---------- Quadros-chave ---------- */
+@keyframes dn-fade-in { from { opacity: 0 } }
+@keyframes dn-fade-out { to { opacity: 0 } }
+@keyframes dn-pop-in { from { opacity: 0; transform: scale(.96) } }
+@keyframes dn-pop-out { to { opacity: 0; transform: scale(.98) } }
+@keyframes dn-palette-in { from { opacity: 0; transform: translateY(-4px) scale(.98) } }
+@keyframes dn-panel-in { from { opacity: 0; transform: translateX(24px) } }
+@keyframes dn-panel-out { to { opacity: 0; transform: translateX(16px) } }
+@keyframes dn-side-in { from { opacity: 0; transform: translateX(-24px) } }
+@keyframes dn-side-out { to { opacity: 0; transform: translateX(-24px) } }
+@keyframes dn-drawer-in { from { opacity: 0; transform: translateX(-12px) } }
+@keyframes dn-toast-in { from { opacity: 0; transform: translateY(8px) } }
+@keyframes dn-toast-out { to { opacity: 0; transform: translateY(4px) } }
+@keyframes dn-step-in-fwd { from { opacity: 0; transform: translateX(16px) } }
+@keyframes dn-step-out-fwd { to { opacity: 0; transform: translateX(-16px) } }
+@keyframes dn-step-in-back { from { opacity: 0; transform: translateX(-16px) } }
+@keyframes dn-step-out-back { to { opacity: 0; transform: translateX(16px) } }
+@keyframes dn-leave { to { opacity: 0; transform: translateX(-8px) } }
+@keyframes dn-shake {
+  0%, 100% { transform: none }
+  15% { transform: translateX(8px) }
+  35% { transform: translateX(-7px) }
+  55% { transform: translateX(4px) }
+  75% { transform: translateX(-2px) }
+}
+@keyframes dn-check-pop { 0% { transform: scale(1) } 50% { transform: scale(1.08) } 100% { transform: scale(1) } }
+@keyframes dn-draw { from { stroke-dashoffset: var(--len, 20) } to { stroke-dashoffset: 0 } }
+@keyframes dn-highlight { from { background-color: var(--accent-soft) } }
+@keyframes dn-spin { to { transform: rotate(360deg) } }
+@keyframes dn-fill { from { transform: scaleX(0) } }
+
+/* ---------- Resposta ao toque ---------- */
+.btn, .ib, .nav, .item, .mi, .chip, .opt {
+  transition: background-color var(--d-micro) ease, color var(--d-micro) ease,
+              box-shadow var(--d-micro) ease, transform var(--d-micro) ease;
+}
+.btn:active, .ib:active { transform: scale(.97) }
+/* O anel de foco aparece sem animação. */
+
+/* ---------- Camadas (Radix: data-state="open" | "closed") ---------- */
+.menu[data-state="open"], .pop[data-state="open"] {
+  transform-origin: var(--origin, top left); /* no app: var(--radix-dropdown-menu-content-transform-origin) e afins */
+  animation: dn-pop-in var(--d-fast) var(--e-enter);
+}
+.menu[data-state="closed"], .pop[data-state="closed"] { animation: dn-fade-out var(--d-micro) var(--e-exit) forwards }
+.submenu[data-state="open"] { animation: dn-fade-in var(--d-micro) var(--e-enter) }
+
+.overlay[data-state="open"] { animation: dn-fade-in var(--d-base) var(--e-enter) }
+.overlay[data-state="closed"] { animation: dn-fade-out var(--d-fast) var(--e-exit) forwards }
+
+.dlg[data-state="open"] { animation: dn-pop-in var(--d-base) var(--e-enter) }
+.dlg[data-state="closed"] { animation: dn-pop-out var(--d-fast) var(--e-exit) forwards }
+
+.palette[data-state="open"] { transform-origin: top center; animation: dn-palette-in var(--d-fast) var(--e-enter) }
+.palette[data-state="closed"] { animation: dn-fade-out var(--d-micro) var(--e-exit) forwards }
+/* Aberta ou fechada por atalho (⌘K, ⌘P, Esc) ou ao executar: sem animação. */
+[data-instant] { animation: none !important }
+
+.tip[data-state="open"] { animation: dn-fade-in var(--d-micro) var(--e-enter) }
+
+.toast[data-state="open"] { animation: dn-toast-in var(--d-base) var(--e-enter) }
+.toast[data-state="closed"] { animation: dn-toast-out var(--d-fast) var(--e-exit) forwards }
+
+.side-panel[data-state="open"] { animation: dn-panel-in var(--d-slow) var(--e-enter) }
+.side-panel[data-state="closed"] { animation: dn-panel-out var(--d-base) var(--e-exit) forwards }
+
+.list-drawer[data-state="open"] { animation: dn-drawer-in var(--d-base) var(--e-enter) }
+.list-drawer[data-state="closed"] { animation: dn-fade-out var(--d-fast) var(--e-exit) forwards }
+
+/* ---------- Faixas (exceção: grid-template-rows) ---------- */
+.reveal { display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows var(--d-fast) var(--e-move), opacity var(--d-fast) var(--e-exit) }
+.reveal > * { overflow: hidden; min-height: 0 }
+.reveal[data-state="open"] { grid-template-rows: 1fr; opacity: 1;
+  transition: grid-template-rows var(--d-base) var(--e-move), opacity var(--d-base) var(--e-enter) }
+
+/* ---------- Árvore ---------- */
+.chev { transition: transform var(--d-fast) var(--e-move) }
+[aria-expanded="true"] > .chev { transform: rotate(90deg) }
+
+/* ---------- Tarefa ---------- */
+.check-box { transition: background-color var(--d-micro) ease, box-shadow var(--d-micro) ease }
+.check-box[data-checked="true"] { transition-duration: var(--d-fast) }
+.check-box[data-anim="check"] { animation: dn-check-pop var(--d-base) var(--e-enter) } /* só no clique, nunca ao montar */
+.check-box path { stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset var(--d-micro) var(--e-exit) }
+.check-box[data-checked="true"] path { stroke-dashoffset: 0; transition: stroke-dashoffset var(--d-fast) var(--e-enter) }
+/* O risco cresce da esquerda para a direita (text-decoration não anima). */
+.strike { background: linear-gradient(currentColor, currentColor) 0 58% / 0 1.5px no-repeat;
+  transition: background-size var(--d-fast) var(--e-exit), color var(--d-fast) ease }
+.strike[data-done="true"] { background-size: 100% 1.5px; color: var(--text-muted);
+  transition: background-size var(--d-base) var(--e-enter), color var(--d-base) ease }
+
+/* ---------- Listas ---------- */
+.item[data-anim="leave"] { animation: dn-leave var(--d-micro) var(--e-exit) forwards }
+[data-anim="new"] { animation: dn-highlight var(--d-decay) ease }
+.chip[data-anim="pop"] { animation: dn-pop-in var(--d-fast) var(--e-enter) }
+
+/* ---------- Controles ---------- */
+.sw { transition: background-color var(--d-fast) var(--e-move) }
+.sw::after { left: 2px; transition: transform var(--d-fast) var(--e-move) }
+.sw.on::after { left: 2px; transform: translateX(16px) }
+.seg { position: relative }
+.seg-ind { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: 7px; background: var(--bg-raised);
+  box-shadow: 0 1px 2px rgba(0,0,0,.12); transition: transform var(--d-base) var(--e-move), width var(--d-base) var(--e-move) }
+.bar > i { transform-origin: left; transition: transform var(--d-slow) var(--e-enter) }
+.spin { animation: dn-spin calc(700ms * var(--k)) linear infinite }
+
+.status-swap { animation: dn-fade-in var(--d-fast) var(--e-enter) }
+.draw path:last-child { stroke-dasharray: 10; --len: 10; animation: dn-draw var(--d-base) var(--e-enter) }
+
+.shake { animation: dn-shake calc(400ms * var(--k)) var(--e-move) }
+
+.step[data-anim="in-fwd"] { animation: dn-step-in-fwd var(--d-slow) var(--e-enter) }
+.step[data-anim="out-fwd"] { animation: dn-step-out-fwd var(--d-fast) var(--e-exit) forwards }
+.step[data-anim="in-back"] { animation: dn-step-in-back var(--d-slow) var(--e-enter) }
+.step[data-anim="out-back"] { animation: dn-step-out-back var(--d-fast) var(--e-exit) forwards }
+.steps i.fill { transform-origin: left; animation: dn-fill var(--d-slow) var(--e-enter) }
+
+/* ---------- View Transitions ---------- */
+::view-transition-group(*) { animation-duration: var(--d-slow); animation-timing-function: var(--e-move) }
+/* A foto antiga some mais rápido que a nova aparece: menos imagem dupla no meio da transição. */
+::view-transition-old(*) { animation-duration: var(--d-micro) }
+::view-transition-new(*) { animation-duration: var(--d-base) }
+::view-transition-old(dn-editor), ::view-transition-new(dn-editor),
+::view-transition-old(dn-list), ::view-transition-new(dn-list) {
+  height: 100%; width: 100%; object-fit: none; object-position: left top }
+/* Área de rolagem da nota: a coluna de texto é centralizada, então a foto também. */
+::view-transition-old(dn-article), ::view-transition-new(dn-article) {
+  height: 100%; width: 100%; object-fit: none; object-position: center top }
+::view-transition-new(dn-side):only-child { animation: dn-side-in var(--d-slow) var(--e-enter) }
+::view-transition-old(dn-side):only-child { animation: dn-side-out var(--d-base) var(--e-exit) both }
+::view-transition-new(dn-panel):only-child { animation: dn-panel-in var(--d-slow) var(--e-enter) }
+::view-transition-old(dn-panel):only-child { animation: dn-panel-out var(--d-base) var(--e-exit) both }
+/* Modo foco: barra lateral e lista esmaecem em vez de deslizar. */
+.vt-focus::view-transition-old(dn-side):only-child, .vt-focus::view-transition-old(dn-list):only-child { animation: dn-fade-out var(--d-base) var(--e-exit) both }
+.vt-focus::view-transition-new(dn-side):only-child, .vt-focus::view-transition-new(dn-list):only-child { animation: dn-fade-in var(--d-slow) var(--e-enter) both }
+/* Tema: esmaecimento cruzado da janela inteira, 250 ms. */
+.vt-theme::view-transition-group(*), .vt-theme::view-transition-old(*), .vt-theme::view-transition-new(*) { animation-duration: calc(250ms * var(--k)) }
+/* Imagem voltando ao lugar: 200 ms. */
+.vt-close::view-transition-group(*) { animation-duration: var(--d-base) }
+
+/* ---------- Movimento reduzido ---------- */
+[data-motion="reduced"] *, [data-motion="reduced"] *::before, [data-motion="reduced"] *::after {
+  transition-property: opacity, background-color, color, border-color, box-shadow !important;
+  view-transition-name: none !important;
+}
+[data-motion="reduced"] :is(.menu, .pop, .submenu, .dlg, .overlay, .palette, .toast, .side-panel, .list-drawer, .tip)[data-state="open"]:not([data-instant]) {
+  animation: dn-fade-in var(--d-micro) linear !important }
+[data-motion="reduced"] :is(.menu, .pop, .submenu, .dlg, .overlay, .palette, .toast, .side-panel, .list-drawer, .tip)[data-state="closed"]:not([data-instant]) {
+  animation: dn-fade-out var(--d-micro) linear forwards !important }
+[data-motion="reduced"] .step[data-anim^="in"] { animation: dn-fade-in var(--d-micro) linear !important }
+[data-motion="reduced"] .step[data-anim^="out"] { animation: dn-fade-out var(--d-micro) linear forwards !important }
+[data-motion="reduced"] :is(.shake, .check-box, .item[data-anim="leave"], .steps i.fill, .draw path) { animation: none !important }
+[data-motion="reduced"] .check-box path { stroke-dashoffset: 0 }
+[data-motion="reduced"] .check-box:not([data-checked="true"]) path { opacity: 0 }
+[data-motion="reduced"] .chip[data-anim="pop"] { animation: dn-fade-in var(--d-micro) linear !important }
+[data-motion="reduced"] .btn:active, [data-motion="reduced"] .ib:active { transform: none }
+[data-motion="reduced"] .spin { animation-duration: calc(1400ms * var(--k)) } /* essencial: continua, mais devagar */
+[data-motion="reduced"]::view-transition-old(root), [data-motion="reduced"]::view-transition-new(root) {
+  animation-duration: var(--d-micro) !important; animation-timing-function: linear !important }

@@ -1,0 +1,10 @@
+dist
+node_modules
+pnpm-lock.yaml
+src-tauri/target
+src-tauri/gen
+docs
+src/styles/motion.css
+src/ipc/bindings.ts
+CHANGELOG.md
+CLAUDE.md

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DoNote: movimento da interface</title>
+<meta name="claude:search" content="Protótipo interativo das animações do DoNote, um app de notas em Markdown ligado ao Nextcloud. A pessoa usa a tela principal do app ou dispara cada animação por um catálogo: menus, paleta de comandos, diálogo, avisos, painel lateral, tarefas, lixeira, bloqueio e primeiro uso. Tem câmera lenta, modo de movimento reduzido e tema claro ou escuro. Guia de motion design e especificação de animação de interface.">
+__FONT_LINK__
+<style>
+__TOKENS__
+__BASE_CSS__
+__MOTION_CSS__
+__PROTO_CSS__
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">__LOGO__DoNote</div>
+  <h1>Movimento da interface</h1>
+  <p class="lede">Protótipo de referência de <code>docs/13-movimento.md</code>. Use o app como usaria o DoNote, ou dispare cada animação pelo catálogo abaixo. A câmera lenta multiplica todas as durações por 5.</p>
+  <div class="ctrls">
+    <div class="ctl"><span class="ctl-l" id="lSlow">Câmera lenta</span><button class="sw" role="switch" aria-checked="false" aria-labelledby="lSlow" id="swSlow"></button></div>
+    <div class="ctl"><span class="ctl-l" id="lMotion">Movimento</span><div class="seg js" role="radiogroup" aria-labelledby="lMotion" id="segMotion"><span class="seg-ind"></span><button role="radio" data-v="full">Completo</button><button role="radio" data-v="reduced">Reduzido</button></div></div>
+    <div class="ctl"><span class="ctl-l" id="lTheme">Tema</span><div class="seg js" role="radiogroup" aria-labelledby="lTheme" id="segTheme"><span class="seg-ind"></span><button role="radio" data-v="light">Claro</button><button role="radio" data-v="dark">Escuro</button></div></div>
+    <div class="meter"><b id="anCount">0</b> <span id="anWord">animações rodando agora</span></div>
+  </div>
+</div></header>
+
+<section class="stagewrap" aria-label="Protótipo do DoNote"><div class="stage" id="stage"><div class="frame" id="frame">
+  <div class="app" id="shell">
+    <nav class="side" id="side" aria-label="Navegação"></nav>
+    <section class="list" id="list" aria-label="Notas"></section>
+    <main class="main" id="main">
+      <div class="tb" id="tb">
+        <button class="ib" id="btnList" data-act="showList" aria-label="Mostrar lista" data-tip="Mostrar lista" hidden>__IC_PANEL__</button>
+        <span class="mut" id="crumb1">Projetos</span><span aria-hidden="true" class="sub">/</span><span class="b" id="crumb2">DoNote</span>
+        <div class="row ml" id="tools" style="gap:2px">
+          <button class="ib" aria-label="Transformar em tarefa" data-tip="Transformar em tarefa ⌘⇧T">__IC_TASK__</button>
+          <button class="ib" id="btnBell" data-act="bell" aria-label="Definir lembrete" aria-haspopup="menu" aria-expanded="false" data-tip="Definir lembrete ⌘⇧L">__IC_BELL__</button>
+          <button class="ib" aria-label="Anexar arquivo" data-tip="Anexar arquivo ⌘⇧A">__IC_CLIP__</button>
+          <button class="ib" id="btnHist" data-act="hist" aria-label="Histórico de versões" aria-pressed="false" data-tip="Histórico de versões ⌘⇧H">__IC_HIST__</button>
+          <button class="ib" id="btnMore" data-act="more" aria-label="Mais ações" aria-haspopup="menu" aria-expanded="false" data-tip="Mais ações">__IC_DOTS__</button>
+        </div>
+      </div>
+      <div class="reveal" id="banner" data-state="closed"><div><div class="banner w" style="margin:14px 28px 0;align-items:center">__IC_SHIELD__<div class="grow">Esta rede passa a conexão por um intermediário antes de chegar ao seu Nextcloud. O DoNote não envia nada por ela; suas alterações ficam guardadas criptografadas neste computador.</div><button class="btn sec sm-b" data-act="retry">Tentar de novo</button></div></div></div>
+      <div class="scroller" id="scroller"><article class="art" id="art"></article></div>
+      <footer class="status" id="status"><span>__IC_LOCK__Cofre aberto</span><span id="save"></span><span class="ml row" id="statusr" style="gap:20px"><span>Tranca em 14 min</span><span>128 notas</span></span></footer>
+    </main>
+    <aside class="side-panel" id="panel" aria-label="Histórico de versões" hidden></aside>
+  </div>
+  <div class="layers" id="layers"></div>
+  <div class="lockscreen" id="lock" hidden></div>
+  <div class="onboard" id="ob" hidden></div>
+</div></div></section>
+
+<section class="cat wrap" aria-labelledby="catT">
+  <h2 id="catT">Catálogo</h2>
+  <p>Cada linha é uma animação da especificação, com a duração usada no app. "Mostrar" leva até o protótipo e dispara a animação. Notas, nomes e servidor são exemplos.</p>
+  <div class="groups" id="groups"></div>
+  <div class="never">
+    <h3>O que fica parado</h3>
+    <ul>
+      <li>Trocar de nota, por clique ou pelas setas da lista.</li>
+      <li>Abrir a paleta por ⌘K ou ⌘P e fechar com Esc.</li>
+      <li>Digitar, rolar e os marcadores da prévia ao vivo.</li>
+      <li>Trocar de vista, de caderno ou de seção nas Configurações.</li>
+      <li>Trancar o cofre: o conteúdo some no mesmo quadro, por segurança.</li>
+    </ul>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sec sm-b" id="neverKeys">Próxima nota pelo teclado</button><button class="btn sec sm-b" id="neverPal">Paleta pelo atalho</button><button class="btn sec sm-b" id="neverLock">Trancar</button></div>
+  </div>
+</section>
+<footer class="wrap foot">No navegador, ⌘N e ⌘L podem ficar com o próprio navegador; use os botões do app ou do catálogo. Valores de referência em <code>motion.css</code>.</footer>
+<script>
+__PROTO_JS__
+</script>
+</body>
+</html>

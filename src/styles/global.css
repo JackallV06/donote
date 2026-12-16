@@ -1,0 +1,28 @@
+/* Fonts are bundled with the app (OFL); nothing is loaded from the internet. */
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/literata";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./tokens.css";
+@import "./motion.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-list);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+}

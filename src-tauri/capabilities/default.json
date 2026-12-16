@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main window: only the core events it needs. Every app command is added explicitly.",
+  "windows": ["main"],
+  "permissions": ["core:event:default"]
+}

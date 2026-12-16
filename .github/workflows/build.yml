@@ -1,0 +1,119 @@
+# Builds the installers: Windows x64 (NSIS, per user) and macOS universal
+# (Apple Silicon and Intel). Builds are never made locally for release
+# (docs/14-versoes.md, section 5, item 10).
+#
+# The installers go to a DRAFT release of this private repository, not to
+# Actions artifacts: release files do not count against the account's Actions
+# storage quota, which is shared with other projects.
+#
+# - Development build (by hand or in a PR that touches packaging): draft
+#   "dev-<commit>". Only the newest development draft is kept.
+# - Version tag vX.Y.Z: draft for that tag, published by hand after the
+#   demonstration is approved.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # Also when the packaging itself changes, so a broken installer shows up in the PR.
+  pull_request:
+    paths:
+      - .github/workflows/build.yml
+      - src-tauri/tauri.conf.json
+      - src-tauri/Cargo.toml
+      - package.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create the draft release
+        id: draft
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          sha="${{ github.event.pull_request.head.sha || github.sha }}"
+          short="${sha::7}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            title="DoNote ${version}"
+            notes="Rascunho da versão ${version}. Publicar só depois da aprovação do dono."
+          else
+            tag="dev-${short}"
+            title="Build de desenvolvimento ${version}+${short}"
+            notes="Build de desenvolvimento do commit ${short}. Não é uma versão publicada."
+            # Keep only the newest development draft.
+            gh release list --json tagName,isDraft --jq '.[] | select(.isDraft and (.tagName | startswith("dev-"))) | .tagName' |
+              while read -r old; do
+                if [[ "$old" != "$tag" ]]; then gh release delete "$old" --yes; fi
+              done
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --draft --target "$sha" --title "$title" --notes "$notes"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            rust_targets: x86_64-pc-windows-msvc
+            bundles: nsis
+            files: nsis/*.exe
+          - os: macos-latest
+            target: universal-apple-darwin
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            bundles: app,dmg
+            files: dmg/*.dmg
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: pnpm install --frozen-lockfile
+      - name: Build
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Attach the installer to the draft
+        shell: bash
+        run: gh release upload "${{ needs.draft.outputs.tag }}" src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.files }} --clobber
+
+  checksums:
+    needs: [draft, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add SHA256SUMS to the draft
+        shell: bash
+        run: |
+          mkdir dl && cd dl
+          gh release download "${{ needs.draft.outputs.tag }}" --pattern "*.exe" --pattern "*.dmg"
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "${{ needs.draft.outputs.tag }}" SHA256SUMS --clobber
