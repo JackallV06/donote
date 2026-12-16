@@ -1,0 +1,280 @@
+//! Login to the Nextcloud (story 0.1-05, docs/05 "Login").
+//!
+//! The login page opens in an anonymous window of the app (Z15) that has no
+//! access to the app's commands. The core polls for the approval; the app
+//! password stays in the core (memory, and the keychain if the user asked to
+//! remember it). Logging out, or quitting without "remember", revokes it.
+
+#[cfg(all(test, feature = "integration"))]
+mod integration_tests;
+pub mod keychain;
+pub mod login_flow;
+pub mod server;
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tokio::sync::watch;
+
+use crate::net::{self, NetError};
+use login_flow::{Credentials, FLOW_LIFETIME, POLL_INTERVAL, WaitError};
+use server::{ServerError, ServerUrl};
+
+const LOGIN_WINDOW: &str = "login";
+
+/// Errors the screen can show. They carry no secret.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
+pub enum LoginError {
+    EmptyAddress,
+    InvalidAddress,
+    NotHttps,
+    NoConnection,
+    InsecureNetwork,
+    NotNextcloud,
+    TimedOut,
+    Cancelled,
+    AlreadyRunning,
+    NotLoggedIn,
+    Keychain,
+    Unexpected,
+}
+
+impl From<ServerError> for LoginError {
+    fn from(e: ServerError) -> Self {
+        match e {
+            ServerError::Empty => Self::EmptyAddress,
+            ServerError::Invalid => Self::InvalidAddress,
+            ServerError::NotHttps => Self::NotHttps,
+        }
+    }
+}
+
+impl From<NetError> for LoginError {
+    fn from(e: NetError) -> Self {
+        match e {
+            NetError::NoConnection => Self::NoConnection,
+            NetError::InsecureNetwork => Self::InsecureNetwork,
+            NetError::NotNextcloud => Self::NotNextcloud,
+            NetError::Unauthorized | NetError::Server(_) | NetError::Unexpected => Self::Unexpected,
+        }
+    }
+}
+
+/// What the screen may know about the session: no password.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginInfo {
+    pub server: String,
+    pub login_name: String,
+    pub remembered: bool,
+}
+
+struct Session {
+    credentials: Credentials,
+    remember: bool,
+}
+
+#[derive(Default)]
+pub struct AuthState {
+    session: Mutex<Option<Session>>,
+    cancel: Mutex<Option<Arc<watch::Sender<bool>>>>,
+}
+
+impl AuthState {
+    pub fn info(&self) -> Option<LoginInfo> {
+        let session = self.session.lock().ok()?;
+        session.as_ref().map(|s| LoginInfo {
+            server: s.credentials.server.to_string(),
+            login_name: s.credentials.login_name.clone(),
+            remembered: s.remember,
+        })
+    }
+
+    pub fn cancel_login(&self) {
+        if let Some(tx) = self.cancel.lock().ok().and_then(|c| c.clone()) {
+            let _ = tx.send(true);
+        }
+    }
+}
+
+pub async fn login(
+    app: &AppHandle,
+    state: &AuthState,
+    address: &str,
+    remember: bool,
+) -> Result<LoginInfo, LoginError> {
+    let server = ServerUrl::parse(address)?;
+    if state.info().is_some() {
+        logout(state).await?;
+    }
+    let (tx, rx) = watch::channel(false);
+    let tx = Arc::new(tx);
+    {
+        let mut cancel = state.cancel.lock().map_err(|_| LoginError::Unexpected)?;
+        if cancel.is_some() {
+            return Err(LoginError::AlreadyRunning);
+        }
+        *cancel = Some(tx.clone());
+    }
+    let result = run_login(app, &server, tx, rx).await;
+    if let Ok(mut cancel) = state.cancel.lock() {
+        *cancel = None;
+    }
+    if let Some(window) = app.get_webview_window(LOGIN_WINDOW) {
+        let _ = window.destroy();
+    }
+    let credentials = result?;
+
+    if remember && keychain::store(&credentials).is_err() {
+        // Not kept anywhere: give the access back right away.
+        let _ = login_flow::revoke(&net::client(), &credentials).await;
+        return Err(LoginError::Keychain);
+    }
+    let mut session = state.session.lock().map_err(|_| LoginError::Unexpected)?;
+    *session = Some(Session {
+        credentials,
+        remember,
+    });
+    drop(session);
+    state.info().ok_or(LoginError::Unexpected)
+}
+
+async fn run_login(
+    app: &AppHandle,
+    server: &ServerUrl,
+    cancel_tx: Arc<watch::Sender<bool>>,
+    cancel: watch::Receiver<bool>,
+) -> Result<Credentials, LoginError> {
+    let client = net::client();
+    login_flow::check_server(&client, server).await?;
+    let flow = login_flow::start(&client, server).await?;
+    open_login_window(app, flow.login_url.clone(), cancel_tx)?;
+    login_flow::wait_for_approval(
+        || login_flow::poll(&client, server, &flow),
+        POLL_INTERVAL,
+        FLOW_LIFETIME,
+        cancel,
+    )
+    .await
+    .map_err(|e| match e {
+        WaitError::TimedOut => LoginError::TimedOut,
+        WaitError::Cancelled => LoginError::Cancelled,
+        WaitError::Net(e) => e.into(),
+    })
+}
+
+/// Z15: anonymous window of the app, hidden from screen capture, hardened
+/// like the main one, with no access to the app's commands (the capability
+/// in `capabilities/default.json` names only the main window). Closing it
+/// cancels the login.
+fn open_login_window(
+    app: &AppHandle,
+    url: url::Url,
+    cancel: Arc<watch::Sender<bool>>,
+) -> Result<(), LoginError> {
+    if let Some(old) = app.get_webview_window(LOGIN_WINDOW) {
+        let _ = old.destroy();
+    }
+    let window = WebviewWindowBuilder::new(app, LOGIN_WINDOW, WebviewUrl::External(url))
+        .title("DoNote")
+        .inner_size(520.0, 720.0)
+        .incognito(true)
+        .content_protected(true)
+        .on_navigation(allowed_in_login_window)
+        .build()
+        .map_err(|_| LoginError::Unexpected)?;
+    crate::security::harden_webview(&window).map_err(|_| LoginError::Unexpected)?;
+    window.on_window_event(move |event| {
+        if matches!(
+            event,
+            WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed
+        ) {
+            let _ = cancel.send(true);
+        }
+    });
+    Ok(())
+}
+
+/// The login page may go to other HTTPS sites (single sign-on), never to
+/// plain HTTP or local files.
+fn allowed_in_login_window(url: &url::Url) -> bool {
+    url.scheme() == "https"
+        || (cfg!(feature = "integration")
+            && url.scheme() == "http"
+            && matches!(url.host_str(), Some("127.0.0.1" | "localhost")))
+}
+
+/// "Sair da conta": revokes the app password and forgets it. If the server
+/// cannot be reached, the session stays so the user can try again.
+pub async fn logout(state: &AuthState) -> Result<(), LoginError> {
+    let session = state
+        .session
+        .lock()
+        .map_err(|_| LoginError::Unexpected)?
+        .take()
+        .ok_or(LoginError::NotLoggedIn)?;
+    if let Err(e) = login_flow::revoke(&net::client(), &session.credentials).await {
+        if let Ok(mut slot) = state.session.lock() {
+            *slot = Some(session);
+        }
+        return Err(e.into());
+    }
+    if session.remember {
+        let c = &session.credentials;
+        keychain::delete(&c.server, &c.login_name).map_err(|_| LoginError::Keychain)?;
+    }
+    Ok(())
+}
+
+/// Quitting the app without "remember": revoke, waiting a few seconds at
+/// most. If it fails, the password stays valid on the server until the user
+/// removes it there (docs/05); the app does not keep it to try later.
+pub fn on_exit(state: &AuthState) {
+    let Some(session) = state.session.lock().ok().and_then(|mut s| s.take()) else {
+        return;
+    };
+    if session.remember {
+        return;
+    }
+    let _ = tauri::async_runtime::block_on(async {
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            login_flow::revoke(&net::client(), &session.credentials),
+        )
+        .await
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn login_window_allows_only_https() {
+        let ok = |s: &str| allowed_in_login_window(&url::Url::parse(s).unwrap());
+        assert!(ok("https://nuvem.exemplo.com.br/login"));
+        assert!(ok("https://sso.exemplo.com.br/auth"));
+        assert!(!ok("http://nuvem.exemplo.com.br/login"));
+        assert!(!ok("file:///C:/Windows"));
+        assert!(!ok("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn errors_map_without_details() {
+        assert_eq!(
+            LoginError::from(NetError::Server(500)),
+            LoginError::Unexpected
+        );
+        assert_eq!(
+            LoginError::from(NetError::InsecureNetwork),
+            LoginError::InsecureNetwork
+        );
+        assert_eq!(
+            LoginError::from(ServerError::NotHttps),
+            LoginError::NotHttps
+        );
+    }
+}

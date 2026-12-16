@@ -1,5 +1,21 @@
 {
   "app.name": "DoNote",
   "canary.title": "Teste do canário (tela provisória)",
-  "canary.noteLabel": "Nota de teste"
+  "canary.noteLabel": "Nota de teste",
+  "loginTemp.title": "Entrar no Nextcloud (tela provisória da v0.1)",
+  "loginTemp.serverLabel": "Endereço do Nextcloud",
+  "loginTemp.remember": "Lembrar o login neste computador",
+  "loginTemp.enter": "Entrar",
+  "loginTemp.waiting": "Aguardando sua aprovação…",
+  "loginTemp.cancel": "Cancelar",
+  "loginTemp.connected": "Conectado como {user} em {server}",
+  "loginTemp.logout": "Sair da conta",
+  "loginTemp.tryAgain": "Tentar de novo",
+  "loginTemp.error.notNextcloud": "Não encontramos um Nextcloud em “{server}”. Confira o endereço que você usa no navegador.",
+  "loginTemp.error.noConnection": "Não foi possível conectar a “{server}”. Confira sua internet e o endereço.",
+  "loginTemp.error.insecureNetwork": "A conexão passa por um intermediário antes de chegar ao seu Nextcloud, o que é comum em redes de empresas. Para proteger seu acesso, o DoNote não envia nada por ela. Conecte-se a outra rede para abrir suas notas.",
+  "loginTemp.error.timedOut": "O tempo para entrar acabou. Tente de novo.",
+  "loginTemp.error.notHttps": "O DoNote só se conecta por https://.",
+  "loginTemp.error.keychain": "Não foi possível guardar o login neste computador.",
+  "loginTemp.error.other": "Algo deu errado. Tente de novo."
 }

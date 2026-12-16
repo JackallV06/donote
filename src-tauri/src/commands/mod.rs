@@ -2,9 +2,40 @@
 //! (docs/03-arquitetura.md). Types are generated for the frontend by
 //! tauri-specta into `src/ipc/bindings.ts`.
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
+use crate::auth::{self, AuthState, LoginError, LoginInfo};
 use crate::security::clipboard::ClipboardState;
+
+/// Opens the Nextcloud login window and waits for the approval (docs/05).
+/// Returns the session without the password.
+#[tauri::command]
+pub async fn login_start(
+    app: AppHandle,
+    state: State<'_, AuthState>,
+    server: String,
+    remember: bool,
+) -> Result<LoginInfo, LoginError> {
+    auth::login(&app, &state, &server, remember).await
+}
+
+/// "Cancelar" while waiting for the approval.
+#[tauri::command]
+pub fn login_cancel(state: State<'_, AuthState>) {
+    state.cancel_login();
+}
+
+/// The current session, if any.
+#[tauri::command]
+pub fn login_info(state: State<'_, AuthState>) -> Option<LoginInfo> {
+    state.info()
+}
+
+/// "Sair da conta": revokes the app password on the server and forgets it.
+#[tauri::command]
+pub async fn logout(state: State<'_, AuthState>) -> Result<(), LoginError> {
+    auth::logout(&state).await
+}
 
 /// Copies text from the app with the protection markers (rule Z9).
 /// The error carries no text.
@@ -15,8 +46,13 @@ pub fn clipboard_copy_text(state: State<'_, ClipboardState>, text: String) -> Re
 
 /// The commands of the shipped app.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    tauri_specta::Builder::<tauri::Wry>::new()
-        .commands(tauri_specta::collect_commands![clipboard_copy_text])
+    tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
+        clipboard_copy_text,
+        login_start,
+        login_cancel,
+        login_info,
+        logout
+    ])
 }
 
 #[cfg(test)]
