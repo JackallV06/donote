@@ -54,6 +54,9 @@ jobs:
       - name: Protected clipboard on the real system clipboard (Z9)
         if: ${{ !cancelled() }}
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored --test-threads=1 clipboard
+      - name: Remembered login in the system credential store (docs/05)
+        if: ${{ !cancelled() }}
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib -- --ignored --test-threads=1 keychain
       - name: Canary with a forced page crash (Z6, Windows only)
         # Runs even if the clipboard step failed, so one result never hides the other.
         if: runner.os == 'Windows' && !cancelled()

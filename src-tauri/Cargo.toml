@@ -14,6 +14,9 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Canary build for the zero-disk test (story 0.1-02). Never in shipped builds.
 canary = []
+# Integration tests against the CI's test Nextcloud (plain HTTP on this
+# computer only). Never in a build that ships.
+integration = []
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -25,6 +28,23 @@ serde_json = "1"
 tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
 specta = { version = "=2.0.0-rc.29", features = ["derive"] }
 specta-typescript = "=0.0.16"
+# Network (rule 2, D18): rustls with the public roots only (webpki-roots),
+# never the system store, so HTTPS inspection is refused.
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "http2", "charset", "json", "form", "system-proxy"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "prefer-post-quantum", "std", "tls12"] }
+webpki-roots = "=1.0.12"
+keyring = "=4.2.0"
+secrecy = "=0.10.3"
+zeroize = "=1.9.2"
+url = "2.5"
+tokio = { version = "1", features = ["time", "sync", "macros"] }
+thiserror = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "time", "test-util"] }
+# Integration tests only: a browser-like client with cookies (auth/integration_tests.rs).
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "cookies", "form", "json"] }
+base64 = "0.22"
 
 [target.'cfg(windows)'.dependencies]
 # Same versions as Tauri's own WebView2 binding (wry); update together with Tauri.
