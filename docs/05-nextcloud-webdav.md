@@ -17,6 +17,8 @@ Se o app fechar sem conseguir revogar (queda, falta de rede), a senha de aplicat
 
 Autenticação de todas as chamadas: HTTP Basic com `loginName` e `appPassword`.
 
+Como está feito (desde a 0.1-05): `src-tauri/src/auth/`. O app primeiro confere `status.php` (erros de Acesso-03); a página de login e o endereço de consulta precisam estar no mesmo endereço que o usuário digitou (D60). Erro de rede numa consulta não encerra a espera; só os 20 minutos ou o "Cancelar" (ou fechar a janela de login). No keyring, a entrada tem serviço `DoNote` e conta `<servidor>/<loginName>`. A revogação aceita 200 e também 401 (a senha já não vale). O teste de integração no CI simula a aprovação pela rota `index.php/login/v2/apptoken` e confere que, depois de revogada, a senha recebe 401 no WebDAV.
+
 ## Endereços
 
 - Arquivos: `https://<servidor>/remote.php/dav/files/<usuário>/<pasta do cofre>/...`

@@ -57,16 +57,27 @@ jobs:
         shell: bash
         run: git diff --exit-code -- src/ipc/bindings.ts
 
-  # Test Nextcloud in Docker (story 0.1-04, D55: only in CI). Integration
-  # tests of the core join this job from story 0.1-05 on.
+  # Test Nextcloud in Docker (story 0.1-04, D55: only in CI) and the core's
+  # integration tests against it (from story 0.1-05).
   nextcloud:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Start the test Nextcloud (one command)
         run: docker compose -f tests/nextcloud/compose.yml up -d --wait --wait-timeout 600
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: integration
+      - name: Linux libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Version and WebDAV
         run: bash tests/nextcloud/check.sh
+      - name: Integration tests of the core
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --features integration --lib integration -- --test-threads=1
       - name: Server log on failure
         if: failure()
         run: docker compose -f tests/nextcloud/compose.yml logs --tail 200

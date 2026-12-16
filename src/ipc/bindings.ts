@@ -13,6 +13,17 @@ export const commands = {
 	 * The error carries no text.
 	 */
 	clipboardCopyText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("clipboard_copy_text", { text }, options),
+	/**
+	 * Opens the Nextcloud login window and waits for the approval (docs/05).
+	 * Returns the session without the password.
+	 */
+	loginStart: (server: string, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo>("login_start", { server, remember }, options),
+	/** "Cancelar" while waiting for the approval. */
+	loginCancel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("login_cancel", undefined, options),
+	/** The current session, if any. */
+	loginInfo: (options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo | null>("login_info", undefined, options),
+	/** "Sair da conta": revokes the app password on the server and forgets it. */
+	logout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", undefined, options),
 };
 
 /** Built-in Tauri events */
@@ -49,6 +60,17 @@ export const tauriEvents = {
 	dragDrop: makeEvent<{ paths: string[]; position: { x: number; y: number } }>("tauri://drag-drop"),
 	/** The drag operation left a window or was cancelled. */
 	dragLeave: makeEvent<null>("tauri://drag-leave"),
+};
+
+/* Types */
+/**  Errors the screen can show. They carry no secret. */
+export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InsecureNetwork" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | { kind: "Unexpected" };
+
+/**  What the screen may know about the session: no password. */
+export type LoginInfo = {
+	server: string,
+	loginName: string,
+	remembered: boolean,
 };
 
 /* Tauri Specta runtime */

@@ -1,10 +1,14 @@
 //! DoNote core. Owns the data, the network and the disk; the webview only shows
 //! what the core sends it (docs/03-arquitetura.md).
 
+mod auth;
 #[cfg(feature = "canary")]
 mod canary;
 mod commands;
+mod net;
 mod security;
+
+use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -14,6 +18,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .manage(security::clipboard::ClipboardState::default())
+        .manage(auth::AuthState::default())
         .setup(|app| {
             security::harden_webviews(app)?;
             #[cfg(feature = "canary")]
@@ -36,8 +41,9 @@ pub fn run() {
     builder
         .build(tauri::generate_context!())
         .expect("error while building DoNote")
-        .run(|_app, event| {
+        .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
+                auth::on_exit(&app.state::<auth::AuthState>());
                 security::on_exit();
             }
         });

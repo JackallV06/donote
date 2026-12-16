@@ -5,7 +5,8 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 ## [Não publicado]
 
 ### Novidades
-- Esqueleto do app: a janela "DoNote" abre no Windows e no Mac, ainda vazia.
+- Esqueleto do app: a janela "DoNote" abre no Windows e no Mac.
+- Tela provisória para entrar no seu Nextcloud: a página de login do Nextcloud abre numa janela anônima do próprio app; "Sair da conta" cancela o acesso do DoNote no servidor. Se "Lembrar o login" estiver desligado, sair do app também cancela.
 
 ### Segurança
 - O navegador interno abre em modo anônimo e não pode falar com a internet: só com o próprio app.
