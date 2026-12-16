@@ -29,11 +29,17 @@ async fn fresh_vault(user: &str, password: &str) -> Client {
         .await
         .expect("connect");
     let folder = path(TEST_FOLDER);
-    if let Ok(entries) = home.propfind(&folder, Depth::Zero).await
-        && let Some(etag) = &entries[0].etag
-    {
-        home.delete(&folder, etag).await.expect("clean test folder");
-    }
+    // The client never deletes folders (and the Nextcloud refuses `If-Match`
+    // on a folder DELETE with 412), so the cleanup goes around it.
+    let status = net::client()
+        .delete(home.url(&folder))
+        .basic_auth(user, Some(password))
+        .send()
+        .await
+        .expect("clean test folder")
+        .status()
+        .as_u16();
+    assert!(matches!(status, 204 | 404), "clean test folder: {status}");
     home.mkcol(&folder).await.expect("create test folder");
     Client::connect(net::client(), &creds, &folder)
         .await
@@ -124,16 +130,20 @@ async fn integration_webdav_every_operation() {
         Err(DavError::NotFound)
     );
 
-    // MKCOL and PUT into a folder that does not exist (409).
+    // MKCOL and PUT into a folder that does not exist: the Nextcloud answers
+    // 404 to MKCOL (not the 409 of RFC 4918); either one means "the folder
+    // is gone" (D63).
     assert_eq!(
         vault.mkcol(&path("nada/dentro")).await,
-        Err(DavError::ParentNotFound)
+        Err(DavError::NotFound)
     );
-    assert_eq!(
-        vault
-            .put(&path("attachments/x.age"), vec![1], Put::Create)
-            .await,
-        Err(DavError::ParentNotFound)
+    let put = vault
+        .put(&path("attachments/x.age"), vec![1], Put::Create)
+        .await;
+    eprintln!("PUT into a missing folder: {put:?}");
+    assert!(
+        matches!(put, Err(DavError::NotFound | DavError::ParentNotFound)),
+        "{put:?}"
     );
     // The app never deletes the vault folder itself.
     assert_eq!(
@@ -199,6 +209,9 @@ async fn integration_webdav_insufficient_storage() {
         .await
         .expect("create user");
     assert!(created.status().is_success(), "create user");
+    // The folder first: over its quota, the Nextcloud refuses even MKCOL
+    // (507), and the new account's sample files may already fill 1 MB.
+    let vault = fresh_vault(OTHER, OTHER_PASSWORD).await;
     let quota = admin
         .put(format!("{BASE}/ocs/v1.php/cloud/users/{OTHER}"))
         .basic_auth(USER, Some(PASSWORD))
@@ -209,7 +222,6 @@ async fn integration_webdav_insufficient_storage() {
         .expect("set quota");
     assert!(quota.status().is_success(), "set quota");
 
-    let vault = fresh_vault(OTHER, OTHER_PASSWORD).await;
     assert_eq!(
         vault
             .put(&path("grande.age"), vec![0u8; 2 * 1024 * 1024], Put::Create)
