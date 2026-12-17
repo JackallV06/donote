@@ -8,7 +8,7 @@
 | A rede do trabalho inspeciona o tráfego HTTPS | Sim | Conteúdo cifrado antes de sair; conexão recusada se houver intermediário, para não expor a senha de aplicativo (D18); alterações aguardam numa fila criptografada (D28) |
 | O administrador ou o provedor do Nextcloud lê os arquivos | Sim | Criptografia de ponta a ponta, inclusive de títulos e nomes de cadernos |
 | Alguém com acesso à conta do Windows usa a senha de aplicativo salva | Em parte | Sem a senha do cofre, só vê arquivos cifrados. Pode apagá-los (o Nextcloud guarda versões e lixeira). Mitigações: D25 (no computador do trabalho, o login não fica lembrado e a senha de aplicativo é revogada ao sair do app) e a revogação manual no Nextcloud |
-| Software de monitoramento rodando enquanto o app está aberto (gravador de tela, keylogger, leitura de memória) | Não | Fora do alcance de um app. A proteção contra captura de tela reduz a exposição a gravadores comuns |
+| Software de monitoramento rodando enquanto o app está aberto (gravador de tela, keylogger, leitura de memória) | Não | Fora do alcance de um app. O DoNote não se esconde de capturas de tela (D64) |
 | Memória virtual e hibernação do Windows (`pagefile.sys`, `hiberfil.sys`) | Não | O sistema pode copiar memória do app para o disco. Com BitLocker esses arquivos ficam cifrados, mas a TI do trabalho tem a chave |
 | Arquivos que o próprio usuário exporta | Não | Toda exportação mostra aviso |
 
@@ -145,7 +145,7 @@ Nenhum conteúdo de nota pode ser gravado em disco sem estar cifrado com age. Ar
 | Z10 | Menu de contexto próprio, sem "Adicionar ao dicionário" (o dicionário do usuário é gravado em disco pelo sistema) |
 | Z11 | Arrastar conteúdo ou anexo para fora do app desligado |
 | Z12 | Impressão desligada na v1, inclusive os atalhos de impressão e de salvar página do próprio WebView (D46). Exportar, salvar cópia de anexo e abrir em outro programa são ações explícitas, com aviso de que gravam no computador. Exportar PDF usa a API de PDF do WebView, sem fila de impressão (D48) |
-| Z13 | Proteção contra captura de tela ligada por padrão (`content_protected` do Tauri: `SetWindowDisplayAffinity` no Windows, `sharingType = none` no macOS) |
+| Z13 | Removida pela D64: o DoNote não se esconde de capturas e compartilhamentos de tela. O número fica reservado para não renumerar as outras regras |
 | Z14 | Trancar descarta da memória notas, índice e anexos, zera a identidade e recarrega a webview. A fila de envio continua, porque guarda só arquivos já cifrados |
 | Z15 | Login Flow v2 roda numa janela anônima do próprio app, não no navegador do sistema, para não deixar sessão do Nextcloud salva no navegador. O botão "Abrir no navegador" existe como alternativa e avisa disso |
 | Z16 | Chave do cofre em memória com `zeroize`; se viável, bloqueada contra paginação (`mlock` / `VirtualLock`) |
@@ -177,7 +177,7 @@ Medido pelo canário no CI (Windows e macOS), com a nota de teste aberta, editad
 
 **Área de transferência (Z9):** testada no CI na área de transferência real dos dois sistemas: o texto sai com as marcas (Windows: as três; macOS: `ConcealedType`) e "limpar se ainda for nossa" não apaga cópia de outro programa.
 
-**Captura de tela (Z13):** `contentProtected` ligado na janela, com teste de configuração. O efeito visual (janela preta em capturas) entra no roteiro manual da demonstração da v0.1.
+**Captura de tela:** a proteção da 0.1-03 (Z13) saiu pela D64; nenhuma janela usa `contentProtected`.
 
 ## Fila de alterações pendentes em disco (D28)
 

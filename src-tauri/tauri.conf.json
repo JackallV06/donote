@@ -21,7 +21,6 @@
         "minHeight": 640,
         "center": true,
         "incognito": true,
-        "contentProtected": true,
         "zoomHotkeysEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-crash-reporter --disable-breakpad --disable-component-update --disable-background-networking --disable-domain-reliability --no-pings"
       }
@@ -57,7 +56,7 @@
         "base-uri": "'none'",
         "form-action": "'none'"
       },
-      "freezePrototype": true
+      "freezePrototype": false
     }
   },
   "bundle": {

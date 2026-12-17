@@ -111,7 +111,7 @@
 Telas Config-27 a Config-31 e `11-telas.md`.
 
 - **Conta:** servidor, usuário, pasta do cofre (trocar), tipo de computador, lembrar o login neste computador, sair da conta.
-- **Segurança:** trancar após 5, 15, 30 ou 60 minutos sem uso; trancar ao bloquear a tela (ligado); trancar agora; trocar senha do cofre; ver chave de recuperação; esconder em capturas e compartilhamentos de tela (ligado); limpar a área de transferência ao trancar (ligado); mostrar o título nos lembretes (desligado); estado da rede (sem opção de liberar).
+- **Segurança:** trancar após 5, 15, 30 ou 60 minutos sem uso; trancar ao bloquear a tela (ligado); trancar agora; trocar senha do cofre; ver chave de recuperação; limpar a área de transferência ao trancar (ligado); mostrar o título nos lembretes (desligado); estado da rede (sem opção de liberar).
 - **Aparência:** tema (sistema, claro, escuro); tamanho do texto das notas (16, 18 ou 20 px); largura da coluna do editor (600, 720 ou 880 px); animações (seguir o sistema ou reduzidas, `13-movimento.md`, seção 7).
 - **Editor:** mostrar sempre o Markdown (desliga a prévia ao vivo); verificação ortográfica; idioma da verificação; lista de atalhos.
 - **Geral:** abrir ao ligar o computador; continuar na barra de menus ou na bandeja ao fechar a janela; prazo da lixeira; importar; exportar; versão, diagnóstico e licenças.

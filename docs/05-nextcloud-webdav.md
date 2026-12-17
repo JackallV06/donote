@@ -24,6 +24,7 @@ Como está feito (desde a 0.1-05): `src-tauri/src/auth/`. O app primeiro confere
 - Arquivos: `https://<servidor>/remote.php/dav/files/<usuário>/<pasta do cofre>/...`
 - Versões de um arquivo: `https://<servidor>/remote.php/dav/versions/<usuário>/versions/<fileid>`
 - Nomes de arquivo e pasta sempre com percent-encoding.
+- `<usuário>` é o identificador da conta, que pode ser diferente do `loginName` (quem entra com e-mail, por exemplo). O app pergunta ao servidor em `GET ocs/v2.php/cloud/user` antes de usar o WebDAV (D63).
 
 ## Operações usadas
 
@@ -51,6 +52,8 @@ Anexos acima de 10 MB usam upload em partes (chunking v2 do Nextcloud). [verific
 | 403 | Sem permissão na pasta | Mostra erro com o caminho; não tenta de novo |
 | 404 em arquivo | Arquivo apagado em outro computador | Remove do `store` e do índice; se a nota estava aberta com alterações, recria como cópia de conflito |
 | 404 na pasta do cofre | Pasta renomeada ou apagada | Erro "cofre não encontrado" com opção de escolher outra pasta |
+| 405 em MKCOL | A pasta já existe | Segue normalmente |
+| 409 em MKCOL, 404 em PUT de arquivo novo | A pasta que deveria conter o item não existe (o Nextcloud 35 responde assim) | Tratado como "404 na pasta do cofre" (D63) |
 | 412 | ETag mudou: conflito | Fluxo de conflito (`03-arquitetura.md`) |
 | 423 | Arquivo bloqueado no servidor | Tenta de novo em 30 s; estado "não enviado" |
 | 507 | Sem espaço | Aviso de espaço, fila mantida |
@@ -58,6 +61,8 @@ Anexos acima de 10 MB usam upload em partes (chunking v2 do Nextcloud). [verific
 | Certificado não confiável | Intermediário na conexão (rede corporativa) ou certificado inválido | Recusa conectar e explica (D18) |
 
 Timeouts: 10 s para conectar, 30 s por requisição (exceto upload em partes).
+
+Como está feito (desde a 0.1-06): `src-tauri/src/webdav/`. O cliente fica preso à pasta do cofre: todo caminho é relativo a ela, e `.`, `..`, barras e caracteres de controle são recusados antes de virar endereço. O ETag guardado é o que o servidor manda (`OC-ETag` primeiro, depois `ETag`), sempre entre aspas, como o `If-Match` pede. O cliente não tenta de novo: quem decide o que fazer com cada erro é a camada de sincronização. Os testes de integração no CI passam por cada operação e cada erro da tabela acima: 401 com senha errada, 403 numa pasta compartilhada só para leitura por outra conta, 507 com um usuário de cota pequena, 423 e 5xx com um servidor falso na própria máquina. O CI confirma que o ETag da pasta muda quando um arquivo dentro dela muda, inclusive o da pasta acima. No servidor do dono, isso é conferido por um teste manual (`real_server`, só na pasta de testes): em 16/12/2026, no Nextcloud 35.0.4 dele, o ETag da pasta e o da pasta acima mudaram ao criar, alterar e apagar um arquivo. O teste usa o `loginName` exatamente como o Login Flow o devolveu (pode ser o e-mail, se a pessoa entrou com ele).
 
 ## TLS
 

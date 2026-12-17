@@ -14,7 +14,8 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - O navegador interno não guarda dados de formulários nem senhas.
 - Teste do canário: a cada mudança no código, um texto único é mostrado e editado no app, e o disco do Windows e do Mac é varrido para provar que ele não foi gravado em lugar nenhum.
 - No Windows, se a página do app travar, o navegador interno não consegue mais gravar a cópia da memória (que levava o texto da nota). O teste derruba a página de propósito para provar isso.
-- O DoNote fica fora do Relatório de Erros do Windows e escondido de capturas e gravações de tela.
+- O DoNote fica fora do Relatório de Erros do Windows.
+- O DoNote aparece normalmente em capturas, gravações e compartilhamentos de tela, como o Obsidian e o Joplin (decisão D64).
 - Copiar e recortar no app não deixam o texto no histórico da área de transferência nem na nuvem da Microsoft; no Mac, os programas de histórico são avisados para ignorar a cópia. Se a cópia falhar, o recorte não apaga o texto.
 
 ### Para o dono

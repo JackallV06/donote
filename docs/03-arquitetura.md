@@ -37,7 +37,7 @@ O núcleo em Rust é dono dos dados: guarda as notas decifradas, fala com o Next
 | `sync` | Fila de envio, salvamento com debounce, verificação periódica do servidor, conflitos, estado da conexão |
 | `search` | Índice de texto completo em RAM e busca aproximada de títulos |
 | `reminders` | Agenda de lembretes em memória, notificações do sistema, lembretes perdidos |
-| `security` | Trancamento (inatividade, bloqueio de tela do sistema, suspensão), proteção contra captura de tela, área de transferência, zerar memória |
+| `security` | Trancamento (inatividade, bloqueio de tela do sistema, suspensão), área de transferência, zerar memória |
 | `commands` | Superfície do IPC; nenhum outro módulo é exposto à webview |
 
 ## Desbloquear e carregar

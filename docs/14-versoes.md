@@ -134,6 +134,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `tauri-specta` / `specta` / `specta-typescript` | =2.0.0-rc.30 / =2.0.0-rc.29 / =0.0.16 (sem versão estável para o Tauri 2, D59) | v0.1 (0.1-03) |
 | `reqwest` / `rustls` / `webpki-roots` | =0.13.5 (sem as raízes do sistema) / 0.23 com `aws-lc-rs` / =1.0.12 | v0.1 (0.1-05) |
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
+| `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
 | CodeMirror | | v0.1 |
 | `tantivy` | | v0.4 |
@@ -158,3 +159,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 1.4 | 15/12/2026 | Respostas do dono: Nextcloud 35.0.4 e pasta de testes criada; D25 e D30 decididas; política de TI do trabalho permite instalar o DoNote |
 | 1.5 | 15/12/2026 | Início da v0.1: identificador `com.donote.desktop` (D54); Nextcloud de teste só no CI (D55); nada no notebook do trabalho na v0.1, medição do scrypt lá passa para a 0.7-06 (D56) |
 | 1.6 | 16/12/2026 | Documentação anonimizada: o usuário passa a ser "o dono"; dados pessoais saem do repositório para `CLAUDE.local.md` (D62) |
+| 1.7 | 16/12/2026 | Sem proteção contra captura de tela: sai a regra Z13 e a opção "Esconder em capturas de tela" (D64, substitui a D17) |
