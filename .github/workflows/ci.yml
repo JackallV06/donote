@@ -30,6 +30,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      # Story 0.1-09: the editor proof in the engines of both systems
+      # (Chromium for WebView2, WebKit for WKWebView).
+      - name: Browsers for the editor proof
+        run: pnpm exec playwright install --with-deps chromium webkit
+      - name: Editor proof (line heights and typing delay)
+        run: pnpm test:editor
 
   rust:
     strategy:

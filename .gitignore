@@ -23,3 +23,7 @@ chave*.txt
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Playwright (editor proof, 0.1-09)
+test-results/
+playwright-report/

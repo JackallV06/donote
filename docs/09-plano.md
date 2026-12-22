@@ -340,7 +340,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
 | Risco | Chance | Impacto | Quando aparece | Plano |
 |---|---|---|---|---|
 | O WebView guarda cópias do texto fora da pasta de notas | Baixa | Médio | v0.1 | Prova 0.1-03 e canário desde o início (D68) |
-| Prévia ao vivo sem mudar a altura das linhas é difícil no CodeMirror | Média | Alto | v0.1 | Prova 0.1-09; alternativa: "Mostrar sempre o Markdown" como padrão |
+| Prévia ao vivo sem mudar a altura das linhas é difícil no CodeMirror | Baixa (provado na 0.1-09) | Alto | v0.1 | Prova 0.1-09 passou no Chromium e no WebKit (`03-arquitetura.md`); a alternativa "Mostrar sempre o Markdown" como padrão não é necessária |
 | A rede do trabalho bloqueia o Nextcloud do dono | Baixa | Alto | v0.7 | A cópia local deixa usar o app sem conexão; as alterações sobem em casa |
 | O SmartScreen ou o antivírus do trabalho bloqueia o instalador sem assinatura (a TI permite software pessoal, mas a proteção automática pode barrar) | Baixa | Alto | v0.2 | Testar a instalação no notebook já na v0.2, com uma pasta de teste; se bloquear, levar ao dono a opção de assinatura de código no Windows |
 | ETag de pasta não muda no servidor do dono | Baixa | Médio | v0.1 | Verificação periódica com `Depth: 1`, mais pesada, só em `notes/` |
