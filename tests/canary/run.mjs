@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Canary test runner (docs/04-cofre-e-seguranca.md, "Teste do canário").
+// Canary test runner (docs/04-armazenamento-e-seguranca.md, "Teste do canário").
 //
 //   pnpm test:canary            run the canary build and scan the disk
 //   pnpm test:canary --control  prove the scanner works: write the canary to a

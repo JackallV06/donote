@@ -1,4 +1,4 @@
-//! Canary build (story 0.1-02, docs/04-cofre-e-seguranca.md "Teste do canário").
+//! Canary build (story 0.1-02, docs/04-armazenamento-e-seguranca.md "Teste do canário").
 //!
 //! Compiled only with the `canary` feature; shipped builds do not contain it.
 //! The test runner (`tests/canary/run.mjs`) starts the app with a random canary

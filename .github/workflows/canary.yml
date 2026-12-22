@@ -1,4 +1,4 @@
-# Canary test (docs/04-cofre-e-seguranca.md, "Teste do canário"; CLAUDE.md rule 8).
+# Canary test (docs/04-armazenamento-e-seguranca.md, "Teste do canário"; CLAUDE.md rule 8).
 # Runs on Windows and macOS on every pull request that touches code, and on main.
 # First a control run that must find a canary written on purpose; then the
 # canary build of the app, with the disk scanned while it is open and after it

@@ -1,5 +1,5 @@
 //! Window and webview protections: browser features off, and later screen
-//! capture protection, clipboard and locking (docs/04-cofre-e-seguranca.md).
+//! capture protection, clipboard and locking (docs/04-armazenamento-e-seguranca.md).
 
 pub mod clipboard;
 

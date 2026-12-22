@@ -1,4 +1,4 @@
-// Disk scanner of the canary test (docs/04-cofre-e-seguranca.md, "Teste do canário").
+// Disk scanner of the canary test (docs/04-armazenamento-e-seguranca.md, "Teste do canário").
 // Looks for the canary in every file under the given folders, in UTF-8,
 // UTF-16 (both byte orders) and Base64, and for extra byte patterns (for
 // example the unique bytes of a test image, from v0.5 on).
