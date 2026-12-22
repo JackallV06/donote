@@ -10,6 +10,9 @@ use std::time::Duration;
 
 use serde::Serialize;
 
+#[cfg(test)]
+mod inspection_test;
+
 /// Errors of any call to the Nextcloud. They carry no content, no password and
 /// no URL with a token (rule 4).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, Serialize, specta::Type)]
@@ -156,5 +159,123 @@ mod tests {
     #[test]
     fn client_builds() {
         let _ = client();
+    }
+
+    // Story 0.1-07: what each kind of broken network becomes. The servers
+    // below live on this computer; `no_proxy` keeps a proxy of the computer
+    // running the tests out of the way.
+
+    fn test_client() -> reqwest::Client {
+        builder()
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(2))
+            .build()
+            .unwrap()
+    }
+
+    async fn error_of(client: &reqwest::Client, url: &str) -> NetError {
+        let error = client.get(url).send().await.expect_err("must fail");
+        classify(&error)
+    }
+
+    fn closed_port() -> u16 {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+        // The listener is dropped here: nothing answers on the port.
+    }
+
+    /// A TLS server with a certificate that no public authority signed, like
+    /// the equipment of a network that inspects HTTPS.
+    fn untrusted_tls_server() -> u16 {
+        let generated = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
+        let key =
+            rustls::pki_types::PrivateKeyDer::Pkcs8(generated.signing_key.serialize_der().into());
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let config = Arc::new(
+            rustls::ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![generated.cert.der().clone()], key)
+                .unwrap(),
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let connection = rustls::ServerConnection::new(config.clone()).unwrap();
+                let mut tls = rustls::StreamOwned::new(connection, stream);
+                let _ = std::io::Read::read(&mut tls, &mut [0; 1]);
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn certificate_without_public_authority_is_insecure_network() {
+        let port = untrusted_tls_server();
+        let url = format!("https://localhost:{port}/status.php");
+        assert_eq!(
+            error_of(&test_client(), &url).await,
+            NetError::InsecureNetwork
+        );
+    }
+
+    #[tokio::test]
+    async fn closed_port_is_no_connection() {
+        let url = format!("https://127.0.0.1:{}/status.php", closed_port());
+        assert_eq!(error_of(&test_client(), &url).await, NetError::NoConnection);
+    }
+
+    #[tokio::test]
+    async fn unknown_address_is_no_connection() {
+        // `.invalid` never resolves (RFC 2606).
+        let url = "https://nextcloud.donote.invalid/status.php";
+        assert_eq!(error_of(&test_client(), url).await, NetError::NoConnection);
+    }
+
+    #[tokio::test]
+    async fn silent_server_is_no_connection() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                held.push(stream); // accepts and never answers
+            }
+        });
+        let url = format!("https://127.0.0.1:{port}/status.php");
+        assert_eq!(error_of(&test_client(), &url).await, NetError::NoConnection);
+    }
+
+    #[tokio::test]
+    async fn server_that_does_not_speak_tls_is_no_connection() {
+        // Like a captive portal answering plain HTTP on the HTTPS port.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            for mut stream in listener.incoming().flatten() {
+                let _ = std::io::Write::write_all(
+                    &mut stream,
+                    b"HTTP/1.1 302 Found\r\nLocation: http://portal/\r\n\r\n",
+                );
+            }
+        });
+        let url = format!("https://127.0.0.1:{port}/status.php");
+        assert_eq!(error_of(&test_client(), &url).await, NetError::NoConnection);
+    }
+
+    #[tokio::test]
+    async fn unreachable_proxy_is_no_connection() {
+        let proxy = format!("http://127.0.0.1:{}", closed_port());
+        let client = builder()
+            .proxy(reqwest::Proxy::all(proxy).unwrap())
+            .connect_timeout(Duration::from_secs(2))
+            .timeout(Duration::from_secs(2))
+            .build()
+            .unwrap();
+        let url = "https://nextcloud.donote.test/status.php";
+        assert_eq!(error_of(&client, url).await, NetError::NoConnection);
     }
 }
