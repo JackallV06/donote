@@ -1,8 +1,8 @@
-"""mitmproxy addon for story 0.1-07: plays a company network that inspects
+"""mitmproxy addon for story 0.1-07 (revised by D67): plays a company network that inspects
 HTTPS. It answers every request itself, like a Nextcloud's status.php, without
 going anywhere, and logs the method, host and path of each request (never
-headers or bodies) to the file in DONOTE_PROXY_LOG. The DoNote's requests must
-never show up there: the handshake has to fail first."""
+headers or bodies) to the file in DONOTE_PROXY_LOG. Since D67, the DoNote's
+request must show up there: it trusts the authorities of the system."""
 
 import json
 import os

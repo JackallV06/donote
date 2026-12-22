@@ -32,7 +32,7 @@ pub enum LoginError {
     InvalidAddress,
     NotHttps,
     NoConnection,
-    InsecureNetwork,
+    InvalidCertificate,
     NotNextcloud,
     TimedOut,
     Cancelled,
@@ -56,7 +56,7 @@ impl From<NetError> for LoginError {
     fn from(e: NetError) -> Self {
         match e {
             NetError::NoConnection => Self::NoConnection,
-            NetError::InsecureNetwork => Self::InsecureNetwork,
+            NetError::InvalidCertificate => Self::InvalidCertificate,
             NetError::NotNextcloud => Self::NotNextcloud,
             NetError::Unauthorized | NetError::Server(_) | NetError::Unexpected => Self::Unexpected,
         }
@@ -290,8 +290,8 @@ mod tests {
             LoginError::Unexpected
         );
         assert_eq!(
-            LoginError::from(NetError::InsecureNetwork),
-            LoginError::InsecureNetwork
+            LoginError::from(NetError::InvalidCertificate),
+            LoginError::InvalidCertificate
         );
         assert_eq!(
             LoginError::from(ServerError::NotHttps),

@@ -77,6 +77,6 @@ describe("provisional login screen (0.1-05)", () => {
 
   it("uses the guideline texts for the network errors", () => {
     expect(message({ kind: "TimedOut" }, "x")).toBe("O tempo para entrar acabou. Tente de novo.");
-    expect(message({ kind: "InsecureNetwork" }, "x")).toContain("intermediário");
+    expect(message({ kind: "InvalidCertificate" }, "x")).toContain("certificado");
   });
 });

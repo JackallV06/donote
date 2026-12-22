@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Story 0.1-07 (docs/09, D18): the DoNote refuses a network that inspects
-# HTTPS. Runs only in CI (job "rust", Linux and Windows), because it installs
+# Story 0.1-07, revised by D67 (docs/09): the DoNote works in a network that
+# inspects HTTPS with an authority installed in the system. Runs only in CI (job "rust", Linux and Windows), because it installs
 # a test authority in the system's trusted store.
 #
 # 1. Starts mitmproxy as the computer's proxy.
 # 2. Installs its authority in the system store, like a company does.
 # 3. Control: a system tool (curl) trusts the proxy and gets an answer.
 #    If this fails, the test proves nothing, so it stops here.
-# 4. The DoNote's core, through the same proxy, must report "insecure
-#    network" (src-tauri/src/net/inspection_test.rs).
-# 5. None of the DoNote's requests may have reached the proxy.
+# 4. The DoNote's core, through the same proxy, must get the answer too
+#    (src-tauri/src/net/inspection_test.rs).
+# 5. The DoNote's request must have reached the proxy.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -48,14 +48,14 @@ echo "== Control: the system trusts the proxy"
   --proxy "$proxy" https://nextcloud.donote.test/control | grep -q '"productname"'
 echo "ok"
 
-echo "== The DoNote refuses it"
+echo "== The DoNote trusts it too"
 HTTPS_PROXY="$proxy" cargo test --manifest-path src-tauri/Cargo.toml --locked \
   --lib inspection -- --ignored
 
 echo "== Requests that reached the proxy"
 cat "$log"
-if grep -v ' nextcloud.donote.test/control$' "$log"; then
-  echo "A request of the DoNote went through the inspecting proxy"
+if ! grep -q ' nextcloud.donote.test/status.php$' "$log"; then
+  echo "The DoNote's request did not go through the inspecting proxy"
   exit 1
 fi
-echo "none from the DoNote"
+echo "the DoNote's request went through"

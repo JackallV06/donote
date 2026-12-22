@@ -1,9 +1,11 @@
 //! The only HTTP client of the app (rule 2: all networking leaves from the
 //! core, and only to the configured Nextcloud).
 //!
-//! TLS trusts the public roots built into the app (webpki-roots), never the
-//! system store (D18): a network that inspects HTTPS with its own authority is
-//! refused and reported as `NetError::InsecureNetwork`.
+//! TLS trusts the authorities of the system store, like the browser and the
+//! Joplin (D67): a company network that inspects HTTPS with an authority
+//! installed in the system works. A certificate that no trusted authority
+//! signed (expired, for another name, self-signed) is refused and reported as
+//! `NetError::InvalidCertificate`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,9 +22,9 @@ mod inspection_test;
 pub enum NetError {
     #[error("no connection")]
     NoConnection,
-    /// A certificate that does not chain to a public root: HTTPS inspection.
-    #[error("insecure network")]
-    InsecureNetwork,
+    /// A certificate that no authority of the system trusts.
+    #[error("invalid certificate")]
+    InvalidCertificate,
     #[error("not a Nextcloud")]
     NotNextcloud,
     #[error("unauthorized")]
@@ -45,16 +47,15 @@ pub fn user_agent() -> &'static str {
     }
 }
 
-/// TLS configuration with only the public roots.
+/// TLS configuration that verifies with the operating system (D67).
 pub fn tls_config() -> rustls::ClientConfig {
-    let roots = rustls::RootCertStore {
-        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-    };
+    use rustls_platform_verifier::BuilderVerifierExt;
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let mut config = rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
         .expect("TLS protocol versions")
-        .with_root_certificates(roots)
+        .with_platform_verifier()
+        .expect("system certificate verifier")
         .with_no_client_auth();
     config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     config
@@ -78,11 +79,11 @@ pub fn builder() -> reqwest::ClientBuilder {
         .redirect(reqwest::redirect::Policy::none())
 }
 
-/// Maps a transport error. A certificate problem is "insecure network";
+/// Maps a transport error. A certificate problem is "invalid certificate";
 /// anything else that kept the answer from arriving is "no connection".
 pub fn classify(error: &reqwest::Error) -> NetError {
     if has_certificate_error(error) {
-        return NetError::InsecureNetwork;
+        return NetError::InvalidCertificate;
     }
     if let Some(status) = error.status() {
         return from_status(status.as_u16());
@@ -128,10 +129,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tls_trusts_only_the_public_roots() {
+    fn tls_config_builds_with_the_system_verifier() {
         let config = tls_config();
-        // Same number of roots as webpki-roots: nothing from the system store.
-        assert!(!webpki_roots::TLS_SERVER_ROOTS.is_empty());
         assert!(config.alpn_protocols.contains(&b"http/1.1".to_vec()));
     }
 
@@ -148,7 +147,7 @@ mod tests {
     }
 
     #[test]
-    fn wrapped_certificate_error_is_insecure_network() {
+    fn wrapped_certificate_error_is_invalid_certificate() {
         let tls = rustls::Error::InvalidCertificate(rustls::CertificateError::UnknownIssuer);
         let io = std::io::Error::other(tls);
         assert!(has_certificate_error(&io));
@@ -185,8 +184,8 @@ mod tests {
         // The listener is dropped here: nothing answers on the port.
     }
 
-    /// A TLS server with a certificate that no public authority signed, like
-    /// the equipment of a network that inspects HTTPS.
+    /// A TLS server with a self-signed certificate, which no authority of the
+    /// system trusts.
     fn untrusted_tls_server() -> u16 {
         let generated = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()]).unwrap();
         let key =
@@ -213,12 +212,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn certificate_without_public_authority_is_insecure_network() {
+    async fn self_signed_certificate_is_invalid_certificate() {
         let port = untrusted_tls_server();
         let url = format!("https://localhost:{port}/status.php");
         assert_eq!(
             error_of(&test_client(), &url).await,
-            NetError::InsecureNetwork
+            NetError::InvalidCertificate
         );
     }
 
