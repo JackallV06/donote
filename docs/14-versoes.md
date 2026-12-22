@@ -129,7 +129,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | Rust | 1.100.1 (edição 2024) | v0.1 (0.1-01) |
 | Node.js / pnpm | 24 LTS / 12.29.0 | v0.1 (0.1-01) |
 | TypeScript / Vite | 6.0 (a 7 ainda não é aceita pelo `typescript-eslint`) / 8.4.3 | v0.1 (0.1-01) |
-| `age` (crate) | | v0.1 |
+| `age` (crate) / ferramenta `age` nos testes | =0.13.0, sem o recurso `legacy` (só chaves pós-quânticas e senha) / 1.4.0 | v0.1 (0.1-08) |
 | React | 19.3.1 | v0.1 (0.1-01) |
 | `tauri-specta` / `specta` / `specta-typescript` | =2.0.0-rc.30 / =2.0.0-rc.29 / =0.0.16 (sem versão estável para o Tauri 2, D59) | v0.1 (0.1-03) |
 | `reqwest` / `rustls` / `webpki-roots` | =0.13.5 (sem as raízes do sistema) / 0.23 com `aws-lc-rs` / =1.0.12 | v0.1 (0.1-05) |
@@ -160,3 +160,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 1.5 | 15/12/2026 | Início da v0.1: identificador `com.donote.desktop` (D54); Nextcloud de teste só no CI (D55); nada no notebook do trabalho na v0.1, medição do scrypt lá passa para a 0.7-06 (D56) |
 | 1.6 | 16/12/2026 | Documentação anonimizada: o usuário passa a ser "o dono"; dados pessoais saem do repositório para `CLAUDE.local.md` (D62) |
 | 1.7 | 16/12/2026 | Sem proteção contra captura de tela: sai a regra Z13 e a opção "Esconder em capturas de tela" (D64, substitui a D17) |
+| 2.0 | 22/12/2026 | Formato do cofre: a chave passa a ser pós-quântica híbrida (`age1pq`), decidido pelo dono (D08). Fator do scrypt limitado a 18–22. Nenhum cofre existia ainda, então não há migração |

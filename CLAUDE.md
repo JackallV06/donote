@@ -26,7 +26,7 @@ O dono do produto é o único usuário e não é programador (dados pessoais e p
 
 Telas de referência: `docs/telas/png/` (imagens) e `docs/telas/html/` (medidas exatas, abrem no navegador). Movimento: `docs/telas/movimento/prototipo.html` (abre no navegador, com câmera lenta) e `docs/telas/movimento/motion.css` (vai para `src/styles/motion.css` sem mudar valores). Versão publicada do protótipo: https://claude.ai/artifact/UsjkCSQKRDyUz7FUVQzBSh. Canvas original das telas: https://claude.ai/artifact/S3sxP9UMheBhoePaDzbYkq.
 
-Diretrizes na versão 1.7 (histórico em `docs/14-versoes.md`, seção 10). Se a versão mudou desde a sua última sessão, leia o histórico antes de continuar.
+Diretrizes na versão 2.0 (histórico em `docs/14-versoes.md`, seção 10). Se a versão mudou desde a sua última sessão, leia o histórico antes de continuar.
 
 ## Quando documentos divergem
 

@@ -44,7 +44,7 @@ O usuário escolhe a pasta no primeiro uso (padrão: `DoNote`).
   "format_version": 1,
   "vault_id": "3f0c8a5e-1b2d-4e6f-8a9b-0c1d2e3f4a5b",
   "created_at": "2026-12-20T14:03:00Z",
-  "recipient": "age1..."
+  "recipient": "age1pq1..."
 }
 ```
 
@@ -108,11 +108,22 @@ JSON com, para cada nota: id, ETag do arquivo, título, caderno, tags, datas, ca
 ## Criptografia
 
 - Formato: age v1 (age-encryption.org/v1), via crate `age`. A crate é pré-1.0; o formato em si é estável e tem implementações independentes (`age` em Go, `rage` em Rust). Fixar a versão e manter testes de interoperabilidade.
-- Na criação do cofre, o app gera uma identidade X25519 (o par de chaves do cofre).
-- `identity.age` é o texto dessa identidade (igual ao que o `age-keygen` gera), cifrado com a senha do cofre pelo modo de senha do age (scrypt). O fator de trabalho é calibrado para cerca de 1 segundo no computador que cria o cofre.
+- Na criação do cofre, o app gera uma identidade age pós-quântica híbrida (o par de chaves do cofre): ML-KEM-768 com X25519, `AGE-SECRET-KEY-PQ-1...` e chave pública `age1pq1...`. É o padrão do `age-keygen` desde a versão 1.4 (D08). O DoNote não cria nem usa as chaves antigas, só X25519: a crate é compilada sem o recurso `legacy`.
+- `identity.age` é o texto dessa identidade (igual ao que o `age-keygen` gera), cifrado com a senha do cofre pelo modo de senha do age (scrypt). O fator de trabalho é calibrado para cerca de 1 segundo no computador que cria o cofre, entre 18 (o padrão da ferramenta `age`) e 22 (o máximo que a ferramenta `age` abre). Ao abrir, o app recusa fator acima de 22: um `identity.age` adulterado não consegue travar o computador pedindo horas de trabalho e gigabytes de memória. Quem cria o cofre num computador mais rápido deixa o desbloqueio mais lento nos outros: cada ponto a mais no fator dobra o tempo.
 - Cada nota, anexo e arquivo de estrutura é cifrado para a chave pública do cofre. Cifrar não exige a senha; decifrar exige a identidade.
 - Trocar a senha do cofre regrava só `identity.age`.
-- A identidade decifrada fica na memória, em tipos `secrecy`, e é zerada ao trancar.
+- A identidade decifrada fica na memória e é zerada ao trancar: o tipo da chave se apaga sozinho ao ser descartado, e o texto decifrado volta em `Zeroizing`.
+- Tudo acontece na memória, sem arquivo temporário (regra 1).
+
+Como está feito (desde a 0.1-08): `src-tauri/src/vault/crypto.rs`, crate `age` =0.13.0. Os testes cobrem: ida e volta de arquivo, arquivo de outro cofre, arquivo danificado, senha errada, `identity.age` com fator acima de 22 e com conteúdo que não é chave, chave de recuperação digitada com espaços e quebras de linha, e a chave nunca aparece em mensagens de erro ou registro. No CI, no Linux e no Windows, a ferramenta `age` 1.4.0 oficial (`tests/age/run.sh`, com o hash do download conferido) abre os arquivos do DoNote e o DoNote abre os dela, com a chave e com a senha (`identity.age` no fator 22), sem o aviso de chave antiga.
+
+Tempo da senha (fator calibrado no próprio computador, medido com `cargo test --lib timing -- --ignored --nocapture`):
+
+| Computador | Fator | Proteger | Desbloquear | Data |
+|---|---|---|---|---|
+| Windows pessoal do dono | 19 | 0,95 s | 0,96 s | 22/12/2026 |
+| Mac do dono | | | | Junto com o teste manual adiado no Mac (`backlog.md`) |
+| Notebook do trabalho | | | | 0.7-06 (D56) |
 
 ### Senha do cofre
 
@@ -122,7 +133,7 @@ JSON com, para cada nota: id, ETag do arquivo, título, caderno, tags, datas, ca
 
 ### Chave de recuperação
 
-- É a própria identidade (`AGE-SECRET-KEY-1...`). O app a mostra uma vez na criação do cofre, agrupada em blocos para facilitar a cópia, e pede que o usuário confirme que guardou (num gerenciador de senhas ou no papel).
+- É a própria identidade (`AGE-SECRET-KEY-PQ-1...`, 77 caracteres). O app a mostra uma vez na criação do cofre, agrupada em blocos para facilitar a cópia, e pede que o usuário confirme que guardou (num gerenciador de senhas ou no papel).
 - Com ela o usuário: (a) define uma nova senha do cofre se esquecer a atual; (b) lê qualquer arquivo do cofre sem o DoNote, com `age -d -i chave.txt arquivo.age`.
 - Perder a senha e a chave de recuperação significa perder as notas. A tela de criação diz isso com essas palavras.
 - Trocar a chave de recuperação exige recifrar o cofre inteiro: fica para depois da v1.
