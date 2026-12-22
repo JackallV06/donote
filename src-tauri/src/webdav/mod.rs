@@ -1,10 +1,10 @@
 //! WebDAV client of the Nextcloud (docs/05, story 0.1-06): PROPFIND, GET,
 //! PUT with `If-Match` / `If-None-Match`, DELETE with `If-Match`, MKCOL.
 //!
-//! The client is bound to one vault folder; every path is relative to it
-//! (`DavPath`), so nothing outside the vault can be named. It carries no
+//! The client is bound to one notes folder; every path is relative to it
+//! (`DavPath`), so nothing outside the notes folder can be named. It carries no
 //! retry logic: the sync layer decides what to do with each `DavError`.
-//! Bodies are already age-encrypted when they get here (rule 3).
+//! Bodies are the notes' plain Markdown, in the folder format of docs/04 (rule 3, D69).
 
 // The sync layer (v0.2) is the first user; until then only the integration
 // tests use all of it.
@@ -158,7 +158,7 @@ pub struct Client {
     http: reqwest::Client,
     login_name: String,
     password: SecretString,
-    /// `<server>/remote.php/dav/files/<user id>/<vault>`, encoded, no slash.
+    /// `<server>/remote.php/dav/files/<user id>/<folder>`, encoded, no slash.
     root_url: String,
     /// Decoded path segments of `root_url`, to map hrefs back.
     root_segments: Vec<String>,
@@ -166,28 +166,28 @@ pub struct Client {
 
 impl Client {
     /// Asks the server for the user id (it may differ from the login name,
-    /// e.g. when logging in with an e-mail) and binds the client to `vault`.
+    /// e.g. when logging in with an e-mail) and binds the client to `folder`.
     pub async fn connect(
         http: reqwest::Client,
         credentials: &Credentials,
-        vault: &DavPath,
+        folder: &DavPath,
     ) -> Result<Self, DavError> {
         let user_id = user_id(&http, credentials).await?;
-        Self::new(http, credentials, &user_id, vault)
+        Self::new(http, credentials, &user_id, folder)
     }
 
     pub fn new(
         http: reqwest::Client,
         credentials: &Credentials,
         user_id: &str,
-        vault: &DavPath,
+        folder: &DavPath,
     ) -> Result<Self, DavError> {
         let root_url = format!(
             "{}/remote.php/dav/files/{}{}{}",
             credentials.server.as_str(),
             path::encode_segment(user_id),
-            if vault.is_root() { "" } else { "/" },
-            vault.encoded()
+            if folder.is_root() { "" } else { "/" },
+            folder.encoded()
         );
         let parsed = url::Url::parse(&root_url).map_err(|_| DavError::Unexpected)?;
         let root_segments = path::decoded_segments(parsed.path()).ok_or(DavError::Unexpected)?;
@@ -287,7 +287,7 @@ impl Client {
 
     pub async fn delete(&self, path: &DavPath, etag: &Etag) -> Result<(), DavError> {
         if path.is_root() {
-            // The vault folder itself is never deleted by the app.
+            // The notes folder itself is never deleted by the app.
             return Err(DavError::Forbidden);
         }
         let request = self
@@ -403,13 +403,13 @@ mod tests {
     }
 
     #[test]
-    fn urls_encode_user_vault_and_path() {
+    fn urls_encode_user_folder_and_path() {
         let c = credentials("https://nuvem.exemplo.com.br/nc", "ana@exemplo.com.br", "x");
-        let vault = DavPath::parse("DoNote testes").unwrap();
-        let client = Client::new(net::client(), &c, "ana lúcia", &vault).unwrap();
+        let folder = DavPath::parse("DoNote testes").unwrap();
+        let client = Client::new(net::client(), &c, "ana lúcia", &folder).unwrap();
         assert_eq!(
-            client.url(&DavPath::parse("notes/a b.age").unwrap()),
-            "https://nuvem.exemplo.com.br/nc/remote.php/dav/files/ana%20l%C3%BAcia/DoNote%20testes/notes/a%20b.age"
+            client.url(&DavPath::parse("notes/a b.md").unwrap()),
+            "https://nuvem.exemplo.com.br/nc/remote.php/dav/files/ana%20l%C3%BAcia/DoNote%20testes/notes/a%20b.md"
         );
         assert_eq!(
             client.root_segments,

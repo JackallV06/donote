@@ -220,7 +220,7 @@ mod tests {
   </d:propstat>
  </d:response>
  <d:response>
-  <d:href>/remote.php/dav/files/donote-test/DoNote-testes/caf%c3%a9%20x.age</d:href>
+  <d:href>/remote.php/dav/files/donote-test/DoNote-testes/caf%c3%a9%20x.md</d:href>
   <d:propstat>
    <d:prop>
     <d:resourcetype/>

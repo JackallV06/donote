@@ -30,8 +30,9 @@ impl ClipboardState {
     }
 
     /// Clears the clipboard if it still holds DoNote's last copy. Returns
-    /// whether it cleared. Used when the vault locks.
-    #[allow(dead_code)] // Called by locking from story 0.2-05 on.
+    /// whether it cleared. No caller since the vault left the scope (D65);
+    /// kept because the Z9 test covers it.
+    #[allow(dead_code)]
     pub fn clear_if_ours(&self) -> Result<bool, ClipboardError> {
         let mut last = self.last_copy.lock().map_err(|_| ClipboardError::State)?;
         let Some(counter) = *last else {

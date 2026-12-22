@@ -134,10 +134,10 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
 | `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
-| CodeMirror | | v0.1 |
+| CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 | v0.1 (0.1-09) |
 | `tantivy` | | v0.4 |
 | Nextcloud mínimo | 35 (servidor do dono: 35.0.4) | 15/12/2026, informado pelo dono |
-| Windows mínimo | | v0.1 |
+| Windows mínimo | Windows 10 (o WebView2 não roda em versões anteriores) | v0.1 |
 | macOS mínimo | | v0.1 (View Transitions pedem o WebKit do Safari 18, `13-movimento.md`) |
 
 ## 10. Versão das diretrizes

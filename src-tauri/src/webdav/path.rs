@@ -1,4 +1,4 @@
-//! Paths inside the vault folder, as plain segments. They become URLs only in
+//! Paths inside the notes folder, as plain segments. They become URLs only in
 //! one place, with every segment percent-encoded (docs/05, "Endereços").
 
 use std::fmt;
@@ -20,12 +20,12 @@ pub struct DavPath(Vec<String>);
 pub struct PathError;
 
 impl DavPath {
-    /// The vault folder itself.
+    /// The notes folder itself.
     pub fn root() -> Self {
         Self::default()
     }
 
-    /// `notes/<uuid>.age`; empty or `/` is the root. `.`, `..`, empty
+    /// `Caderno/Título.md`; empty or `/` is the root. `.`, `..`, empty
     /// segments, backslashes and control characters are refused.
     pub fn parse(path: &str) -> Result<Self, PathError> {
         let trimmed = path.trim_matches('/');
@@ -129,17 +129,17 @@ mod tests {
 
     #[test]
     fn parses_and_encodes_every_segment() {
-        let p = DavPath::parse("/notes/café x#1?.age/").unwrap();
-        assert_eq!(p.segments(), ["notes", "café x#1?.age"]);
-        assert_eq!(p.encoded(), "notes/caf%C3%A9%20x%231%3F.age");
-        assert_eq!(p.name(), Some("café x#1?.age"));
+        let p = DavPath::parse("/notes/café x#1?.md/").unwrap();
+        assert_eq!(p.segments(), ["notes", "café x#1?.md"]);
+        assert_eq!(p.encoded(), "notes/caf%C3%A9%20x%231%3F.md");
+        assert_eq!(p.name(), Some("café x#1?.md"));
         assert!(DavPath::parse("").unwrap().is_root());
         assert!(DavPath::parse("/").unwrap().is_root());
         assert_eq!(DavPath::root().encoded(), "");
     }
 
     #[test]
-    fn refuses_paths_that_could_leave_the_vault() {
+    fn refuses_paths_that_could_leave_the_folder() {
         for bad in [
             "..",
             "notes/../x",
@@ -162,11 +162,11 @@ mod tests {
             .map(String::from)
             .to_vec();
         let p = DavPath::from_href(
-            "/remote.php/dav/files/ana%20l%C3%BAcia/DoNote-testes/notes/caf%c3%a9.age",
+            "/remote.php/dav/files/ana%20l%C3%BAcia/DoNote-testes/notes/caf%c3%a9.md",
             &base,
         )
         .unwrap();
-        assert_eq!(p.segments(), ["notes", "café.age"]);
+        assert_eq!(p.segments(), ["notes", "café.md"]);
         let root = DavPath::from_href(
             "https://nuvem.exemplo.com.br/remote.php/dav/files/ana%20l%C3%BAcia/DoNote-testes/",
             &base,
