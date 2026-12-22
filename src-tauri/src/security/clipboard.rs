@@ -1,4 +1,4 @@
-//! Protected clipboard (rule Z9, docs/04-cofre-e-seguranca.md).
+//! Protected clipboard (rule Z9, docs/04-armazenamento-e-seguranca.md).
 //!
 //! Every copy from the app goes through the core, which marks the data so the
 //! system does not keep it:

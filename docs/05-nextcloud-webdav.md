@@ -2,7 +2,7 @@
 
 Documentação oficial: Nextcloud Developer Manual, seções "Login Flow" e "WebDAV" (Basic APIs, Versions, Chunked file upload). Servidor do dono: Nextcloud 35.0.4 (informado em 15/12/2026). Requisito mínimo do DoNote: Nextcloud 35, registrado em `14-versoes.md`; o Nextcloud de teste em Docker usa a mesma versão: imagem oficial `nextcloud:35.0.4-apache`, fixada pelo digest em `tests/nextcloud/compose.yml` (confirmado na 0.1-04, 16/12/2026). Roda só no CI (D55), com banco SQLite e usuário de teste descartável; o CI confere a versão e o WebDAV a cada PR.
 
-Testes no servidor real usam só a pasta de testes que o dono criou para isso, nunca a pasta do cofre definitivo. A pasta se chama `DoNote-testes` (confirmado em 16/12/2026). O código de teste recusa qualquer caminho fora dela. O nome `DoNote`, padrão sugerido para o cofre, fica livre para o cofre definitivo.
+Testes no servidor real usam só a pasta de testes que o dono criou para isso, nunca a pasta das notas definitiva. A pasta se chama `DoNote-testes` (confirmado em 16/12/2026). O código de teste recusa qualquer caminho fora dela. O nome `DoNote`, padrão sugerido para o cofre, fica livre para o cofre definitivo.
 
 ## Login (Login Flow v2)
 
@@ -21,7 +21,7 @@ Como está feito (desde a 0.1-05): `src-tauri/src/auth/`. O app primeiro confere
 
 ## Endereços
 
-- Arquivos: `https://<servidor>/remote.php/dav/files/<usuário>/<pasta do cofre>/...`
+- Arquivos: `https://<servidor>/remote.php/dav/files/<usuário>/<pasta das notas>/...`
 - Versões de um arquivo: `https://<servidor>/remote.php/dav/versions/<usuário>/versions/<fileid>`
 - Nomes de arquivo e pasta sempre com percent-encoding.
 - `<usuário>` é o identificador da conta, que pode ser diferente do `loginName` (quem entra com e-mail, por exemplo). O app pergunta ao servidor em `GET ocs/v2.php/cloud/user` antes de usar o WebDAV (D63).
@@ -31,16 +31,17 @@ Como está feito (desde a 0.1-05): `src-tauri/src/auth/`. O app primeiro confere
 | Operação | Uso no DoNote | Cabeçalhos |
 |---|---|---|
 | `PROPFIND` `Depth: 0` | ETag de uma pasta ou arquivo; verificação periódica | Pedir `d:getetag`, `d:getlastmodified`, `d:getcontentlength`, `oc:fileid` |
-| `PROPFIND` `Depth: 1` | Listar `notes/` e `attachments/` | Idem |
-| `GET` | Baixar arquivo cifrado | |
+| `PROPFIND` `Depth: 1` | Listar uma pasta (caderno, `anexos/`) | Idem |
+| `GET` | Baixar uma nota ou anexo | |
 | `PUT` | Salvar arquivo existente | `If-Match: <etag>` |
 | `PUT` | Criar arquivo novo | `If-None-Match: *` |
 | `DELETE` | Esvaziar lixeira, apagar anexo órfão | `If-Match: <etag>` |
-| `MKCOL` | Criar a pasta do cofre, `notes/`, `attachments/` | |
+| `MKCOL` | Criar a pasta das notas, cadernos, `anexos/`, `.lixeira/` | |
+| `MOVE` | Renomear ou mover nota e caderno; mandar para a lixeira | `Destination`, `Overwrite: F`, `If-Match: <etag>` |
 | `PROPFIND` em versões | Listar versões de uma nota | O nome de cada item é o timestamp da versão |
 | `GET` em versão | Baixar uma versão antiga para mostrar ou restaurar | |
 
-Restaurar versão: o DoNote baixa a versão antiga, decifra, mostra e, se o usuário confirmar, salva o conteúdo com um `PUT` comum (D13). Não usa a pasta `restore` do Nextcloud, para o fluxo de ETag e índice ser o mesmo de um salvamento.
+Restaurar versão: o DoNote baixa a versão antiga, mostra e, se o usuário confirmar, salva o conteúdo com um `PUT` comum (D13). Não usa a pasta `restore` do Nextcloud, para o fluxo de ETag e índice ser o mesmo de um salvamento.
 
 Anexos acima de 10 MB usam upload em partes (chunking v2 do Nextcloud). [verificar na v0.5 os limites do servidor do dono]
 
@@ -51,25 +52,25 @@ Anexos acima de 10 MB usam upload em partes (chunking v2 do Nextcloud). [verific
 | 401 | Senha de aplicativo revogada ou inválida | Pausa envios, mantém a fila, pede novo login |
 | 403 | Sem permissão na pasta | Mostra erro com o caminho; não tenta de novo |
 | 404 em arquivo | Arquivo apagado em outro computador | Remove do `store` e do índice; se a nota estava aberta com alterações, recria como cópia de conflito |
-| 404 na pasta do cofre | Pasta renomeada ou apagada | Erro "cofre não encontrado" com opção de escolher outra pasta |
+| 404 na pasta das notas | Pasta renomeada ou apagada | Erro "pasta das notas não encontrada" com opção de escolher outra pasta; a cópia local fica intacta |
 | 405 em MKCOL | A pasta já existe | Segue normalmente |
-| 409 em MKCOL, 404 em PUT de arquivo novo | A pasta que deveria conter o item não existe (o Nextcloud 35 responde assim) | Tratado como "404 na pasta do cofre" (D63) |
+| 409 em MKCOL, 404 em PUT de arquivo novo | A pasta que deveria conter o item não existe (o Nextcloud 35 responde assim) | Tratado como "404 na pasta das notas" (D63) |
 | 412 | ETag mudou: conflito | Fluxo de conflito (`03-arquitetura.md`) |
 | 423 | Arquivo bloqueado no servidor | Tenta de novo em 30 s; estado "não enviado" |
 | 507 | Sem espaço | Aviso de espaço, fila mantida |
 | 5xx, timeout, sem rede | Servidor ou rede fora do ar | Fila mantida, novas tentativas após 2, 4, 8… até 60 s |
-| Certificado não confiável | Intermediário na conexão (rede corporativa) ou certificado inválido | Recusa conectar e explica (D18) |
+| Certificado não confiável | Certificado que nenhuma autoridade do sistema assina (vencido, de outro endereço, autoassinado) | Recusa conectar e explica |
 
 Timeouts: 10 s para conectar, 30 s por requisição (exceto upload em partes).
 
-Como está feito (desde a 0.1-06): `src-tauri/src/webdav/`. O cliente fica preso à pasta do cofre: todo caminho é relativo a ela, e `.`, `..`, barras e caracteres de controle são recusados antes de virar endereço. O ETag guardado é o que o servidor manda (`OC-ETag` primeiro, depois `ETag`), sempre entre aspas, como o `If-Match` pede. O cliente não tenta de novo: quem decide o que fazer com cada erro é a camada de sincronização. Os testes de integração no CI passam por cada operação e cada erro da tabela acima: 401 com senha errada, 403 numa pasta compartilhada só para leitura por outra conta, 507 com um usuário de cota pequena, 423 e 5xx com um servidor falso na própria máquina. O CI confirma que o ETag da pasta muda quando um arquivo dentro dela muda, inclusive o da pasta acima. No servidor do dono, isso é conferido por um teste manual (`real_server`, só na pasta de testes): em 16/12/2026, no Nextcloud 35.0.4 dele, o ETag da pasta e o da pasta acima mudaram ao criar, alterar e apagar um arquivo. O teste usa o `loginName` exatamente como o Login Flow o devolveu (pode ser o e-mail, se a pessoa entrou com ele).
+Como está feito (desde a 0.1-06): `src-tauri/src/webdav/`. O cliente fica preso à pasta das notas: todo caminho é relativo a ela, e `.`, `..`, barras e caracteres de controle são recusados antes de virar endereço. O ETag guardado é o que o servidor manda (`OC-ETag` primeiro, depois `ETag`), sempre entre aspas, como o `If-Match` pede. O cliente não tenta de novo: quem decide o que fazer com cada erro é a camada de sincronização. Os testes de integração no CI passam por cada operação e cada erro da tabela acima: 401 com senha errada, 403 numa pasta compartilhada só para leitura por outra conta, 507 com um usuário de cota pequena, 423 e 5xx com um servidor falso na própria máquina. O CI confirma que o ETag da pasta muda quando um arquivo dentro dela muda, inclusive o da pasta acima. No servidor do dono, isso é conferido por um teste manual (`real_server`, só na pasta de testes): em 16/12/2026, no Nextcloud 35.0.4 dele, o ETag da pasta e o da pasta acima mudaram ao criar, alterar e apagar um arquivo. O teste usa o `loginName` exatamente como o Login Flow o devolveu (pode ser o e-mail, se a pessoa entrou com ele).
 
 ## TLS
 
-O cliente HTTP usa só a lista pública de autoridades certificadoras embutida no app (`webpki-roots`) e ignora autoridades instaladas no sistema. Uma rede corporativa que inspeciona HTTPS instala a própria autoridade no Windows; se o DoNote confiasse nela, a senha de aplicativo passaria pelo equipamento de inspeção. Consequência: numa rede assim, o DoNote não conecta e diz por quê; as alterações feitas vão para a fila criptografada (D28). Decidido em D18. Não há opção para liberar essas redes na v1.
+O cliente HTTP confia nas autoridades certificadoras instaladas no sistema (Keychain no macOS, repositório de certificados no Windows), como o Joplin e o navegador (D67). Numa rede corporativa que inspeciona HTTPS com uma autoridade própria instalada no Windows, o DoNote conecta normalmente; em troca, o equipamento de inspeção pode ver a senha de aplicativo e as notas em trânsito. A ajuda do app diz isso.
 
-Como está feito (desde a 0.1-07): `src-tauri/src/net/`. Todo erro de transporte passa por `net::classify`. Certificado que não leva a uma autoridade pública vira "rede insegura"; qualquer outra falha antes da resposta (porta fechada, endereço que não existe, servidor que não responde em 10 s, resposta que não é TLS, como a de um portal de Wi-Fi, ou proxy fora do ar) vira "sem conexão". Cada caso tem um teste que roda em qualquer computador. No CI, no Linux e no Windows, o mitmproxy faz o papel do equipamento da empresa: fica como proxy do computador, com a autoridade dele instalada no sistema (`tests/inspection/run.sh`). O controle prova que o sistema confia nele (o `curl` recebe resposta); o núcleo do DoNote recusa ao conferir o endereço, ao iniciar o login e no WebDAV, e o registro do proxy mostra que nenhum pedido do DoNote chegou a ele. A recusa acontece antes de qualquer pedido sair, então a senha de aplicativo nunca chega ao intermediário. O Mac usa o mesmo código e não roda esse teste no CI.
+Até 22/12/2026 valia o contrário (D18): só as autoridades públicas embutidas no app, e essas redes eram recusadas. A história 0.1-07 provou a recusa com o mitmproxy no CI; a revisão pela D67 inverte o teste: com a autoridade do proxy instalada no sistema, o DoNote tem de conectar.
 
-Um certificado vencido ou de outro endereço no próprio servidor do dono também aparece como "rede insegura". A mensagem diferente para esse caso está no backlog.
+Como está feito (desde a 0.1-07): `src-tauri/src/net/`. Todo erro de transporte passa por `net::classify`: certificado que nenhuma autoridade confiável assina vira "certificado inválido"; qualquer outra falha antes da resposta (porta fechada, endereço que não existe, servidor que não responde em 10 s, resposta que não é TLS, como a de um portal de Wi-Fi, ou proxy fora do ar) vira "sem conexão". Cada caso tem um teste que roda em qualquer computador. [atualizar quando a revisão da D67 estiver no código]
 
 Servidores com certificado autoassinado ficam fora da v1. Se for o caso do dono, adicionar fixação do certificado na primeira conexão.

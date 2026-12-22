@@ -48,7 +48,6 @@ Nenhuma animação disparada pela pessoa passa de 260 ms. Duas exceções: o des
 - Buscar na nota: Enter e ⇧Enter pulam para o próximo resultado sem rolagem suave.
 - Abrir o app: a primeira tela aparece pronta, sem entradas em cascata.
 - Abrir a janela de Configurações (a animação de janela é do sistema operacional).
-- Trancar o cofre (seção 5, regra 8).
 
 ## 4. Catálogo
 
@@ -74,7 +73,7 @@ Nenhuma animação disparada pela pessoa passa de 260 ms. Duas exceções: o des
 | Diálogo | abrir | fundo esmaece; caixa com opacidade e escala de 0,96 para 1, do centro | 200 ms | 150 ms, caixa vai a 0,98 | só opacidade |
 | Aviso temporário | aparecer | opacidade e 8 px de baixo | 200 ms | 150 ms, 4 px para baixo | só opacidade |
 | Aviso temporário | um novo substitui o atual | o atual some no mesmo quadro; o novo entra | 200 ms | 0 | só opacidade |
-| Faixa (rede inspecionada, alterações na fila, conflito, cofre de outro computador) | aparecer | altura cresce de 0 e o conteúdo abaixo desce junto; opacidade | 200 ms `--e-move` | 150 ms | o espaço abre de uma vez; só opacidade |
+| Faixa (certificado inválido, alterações aguardando envio, conflito) | aparecer | altura cresce de 0 e o conteúdo abaixo desce junto; opacidade | 200 ms `--e-move` | 150 ms | o espaço abre de uma vez; só opacidade |
 | Painel lateral (histórico, informações) | abrir | painel: opacidade e 24 px da direita; a coluna do editor se acomoda (View Transition) | 260 ms | 200 ms, 16 px para a direita | só opacidade |
 | Lista em sobreposição (janela estreita, D34) | abrir | opacidade e 12 px da esquerda; fundo esmaece | 200 ms | 150 ms | só opacidade |
 
@@ -123,9 +122,6 @@ Dentro da nota, a linha da tarefa marcada fica onde está.
 
 | Elemento | Quando | O que acontece | Entrada | Saída | Reduzido |
 |---|---|---|---|---|---|
-| Desbloqueio | senha errada | o cartão treme na horizontal (8, −7, 4, −2 px); "Senha incorreta. Confira se o Caps Lock está ligado." aparece sob o campo; o campo é limpo e continua focado; dá para digitar durante o tremor | 400 ms `--e-move` | | sem tremor; mensagem e borda `--danger` |
-| Desbloqueio | senha certa | a tela de desbloqueio esmaece e o app aparece por baixo | 200 ms | | igual |
-| Trancar (⌘L, inatividade, bloqueio de tela do sistema, suspensão) | trancar | o conteúdo some no mesmo quadro e a tela de desbloqueio aparece pronta | 0 | 0 | igual |
 | Primeiro uso | Continuar | o cartão atual sai 16 px para a esquerda e esmaece; o próximo entra 16 px da direita; o segmento do indicador preenche da esquerda | 260 ms | 150 ms | só opacidade, 100 ms |
 | Primeiro uso | Voltar | igual, na direção oposta | 260 ms | 150 ms | só opacidade, 100 ms |
 | Entrar no Nextcloud (Acesso-04) | senha de app recebida | o indicador giratório vira uma marca desenhada; o passo avança sozinho 600 ms depois | 200 ms | | marca aparece de uma vez |
@@ -149,7 +145,7 @@ Dentro da nota, a linha da tarefa marcada fica onde está.
 5. Só `transform` e `opacity`, salvo a lista da seção 6. Nunca `transition: all`.
 6. O movimento nunca é o único sinal. O tremor vem com "Senha incorreta."; a marca da tarefa vem com risco e cor; o salvo vem com texto.
 7. Nada se move sozinho: sem pulsar, sem esqueleto animado, sem carrossel, sem paralaxe, sem entrada em cascata, sem efeito de mola. O único passar do ponto do app é o crescimento de 8% da caixa da tarefa.
-8. Trancar não anima. Nenhum quadro intermediário pode mostrar conteúdo de nota depois do pedido para trancar. Pelo mesmo motivo, uma View Transition em andamento é cancelada (`skipTransition()`) antes de trancar.
+8. Removida pela D65 (22/12/2026): não há mais trancamento.
 9. `will-change` só enquanto a animação roda, nunca fixo no CSS.
 10. O tremor horizontal significa "senha recusada" e só aparece nesse caso. Nada mais no app treme.
 
@@ -194,7 +190,6 @@ Painel lateral, barra lateral e modo foco mudam a largura das colunas. A largura
 - Playwright com `reducedMotion: 'reduce'`: depois de abrir menu, diálogo, painel e marcar tarefa, `document.getAnimations()` só contém animações de opacidade ou cor.
 - Para cada ação da seção 3 (trocar de nota, setas, ⌘K, ⌘P, Esc, digitar, ⌘L): logo depois da ação, `document.getAnimations().length === 0`.
 - Durante o roteiro do protótipo, nenhuma animação passa de 260 ms, salvo `dn-highlight`, `dn-shake` e `dn-spin`.
-- Trancar: no quadro seguinte a ⌘L, nenhum texto de nota está no DOM.
 - Manual, nas duas plataformas (DevTools do WebView2 no Windows, Web Inspector do Safari no macOS): 60 quadros por segundo nas animações do catálogo num computador comum; nenhuma etapa de layout dentro de animação, salvo as exceções da seção 6.
 
 ## 10. Exemplos que serviram de modelo
