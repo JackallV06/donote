@@ -24,7 +24,7 @@ fn path(p: &str) -> DavPath {
 }
 
 /// A client on `DoNote-testes`, emptied first.
-async fn fresh_vault(user: &str, password: &str) -> Client {
+async fn fresh_folder(user: &str, password: &str) -> Client {
     let creds = credentials(BASE, user, password);
     let home = Client::connect(net::client(), &creds, &DavPath::root())
         .await
@@ -56,33 +56,33 @@ async fn folder_etag(client: &Client, p: &DavPath) -> Etag {
 
 #[tokio::test]
 async fn integration_webdav_every_operation() {
-    let vault = fresh_vault(USER, PASSWORD).await;
+    let folder = fresh_folder(USER, PASSWORD).await;
     let notes = path("notes");
 
     // MKCOL, and MKCOL of what exists.
-    vault.mkcol(&notes).await.expect("mkcol");
-    assert_eq!(vault.mkcol(&notes).await, Err(DavError::AlreadyExists));
+    folder.mkcol(&notes).await.expect("mkcol");
+    assert_eq!(folder.mkcol(&notes).await, Err(DavError::AlreadyExists));
 
     // PUT create; a second create of the same name is refused (412).
-    let file = path("notes/0f8fad5b-d9cb-469f-a165-70867728950e.age");
+    let file = path("notes/0f8fad5b-d9cb-469f-a165-70867728950e.md");
     let first = vec![1u8, 2, 3, 250];
-    let etag1 = vault
+    let etag1 = folder
         .put(&file, first.clone(), Put::Create)
         .await
         .expect("create")
         .expect("etag after create");
     assert_eq!(
-        vault.put(&file, vec![9], Put::Create).await,
+        folder.put(&file, vec![9], Put::Create).await,
         Err(DavError::PreconditionFailed)
     );
 
     // GET returns the same bytes and ETag.
-    let download = vault.get(&file).await.expect("get");
+    let download = folder.get(&file).await.expect("get");
     assert_eq!(download.body, first);
     assert_eq!(download.etag.as_ref(), Some(&etag1));
 
     // PROPFIND Depth 0 on the file and Depth 1 on the folder.
-    let entry = &vault
+    let entry = &folder
         .propfind(&file, Depth::Zero)
         .await
         .expect("propfind 0")[0];
@@ -91,7 +91,7 @@ async fn integration_webdav_every_operation() {
     assert_eq!(entry.etag.as_ref(), Some(&etag1));
     assert_eq!(entry.size, Some(4));
     assert!(entry.file_id.is_some() && entry.last_modified.is_some());
-    let listing = vault
+    let listing = folder
         .propfind(&notes, Depth::One)
         .await
         .expect("propfind 1");
@@ -101,65 +101,68 @@ async fn integration_webdav_every_operation() {
     assert_eq!(listing[1].path, file);
 
     // The folder ETag changes when a file inside changes (docs/09, 0.1-06),
-    // also for the vault folder above it.
-    let notes_before = folder_etag(&vault, &notes).await;
-    let vault_before = folder_etag(&vault, &DavPath::root()).await;
+    // also for the notes folder above it.
+    let notes_before = folder_etag(&folder, &notes).await;
+    let folder_before = folder_etag(&folder, &DavPath::root()).await;
 
     // PUT replace with the right ETag; with the old one it is a conflict.
-    let etag2 = vault
+    let etag2 = folder
         .put(&file, vec![4, 5, 6], Put::Replace(&etag1))
         .await
         .expect("replace")
         .expect("etag after replace");
     assert_ne!(etag1, etag2);
     assert_eq!(
-        vault.put(&file, vec![7], Put::Replace(&etag1)).await,
+        folder.put(&file, vec![7], Put::Replace(&etag1)).await,
         Err(DavError::PreconditionFailed)
     );
-    assert_ne!(folder_etag(&vault, &notes).await, notes_before);
-    assert_ne!(folder_etag(&vault, &DavPath::root()).await, vault_before);
+    assert_ne!(folder_etag(&folder, &notes).await, notes_before);
+    assert_ne!(folder_etag(&folder, &DavPath::root()).await, folder_before);
 
     // DELETE with the old ETag is a conflict; with the current one it goes.
     assert_eq!(
-        vault.delete(&file, &etag1).await,
+        folder.delete(&file, &etag1).await,
         Err(DavError::PreconditionFailed)
     );
-    vault.delete(&file, &etag2).await.expect("delete");
-    assert_eq!(vault.get(&file).await, Err(DavError::NotFound));
+    folder.delete(&file, &etag2).await.expect("delete");
+    assert_eq!(folder.get(&file).await, Err(DavError::NotFound));
     assert_eq!(
-        vault.propfind(&file, Depth::Zero).await,
+        folder.propfind(&file, Depth::Zero).await,
         Err(DavError::NotFound)
     );
 
     // A folder that should hold the item is missing: the Nextcloud answers
     // 409 to MKCOL and 404 to PUT; for the sync both mean "folder gone" (D63).
     assert_eq!(
-        vault.mkcol(&path("nada/dentro")).await,
+        folder.mkcol(&path("nada/dentro")).await,
         Err(DavError::ParentNotFound)
     );
     assert_eq!(
-        vault
-            .put(&path("attachments/x.age"), vec![1], Put::Create)
+        folder
+            .put(&path("anexos/x.png"), vec![1], Put::Create)
             .await,
         Err(DavError::NotFound)
     );
-    // The app never deletes the vault folder itself.
+    // The app never deletes the notes folder itself.
     assert_eq!(
-        vault.delete(&DavPath::root(), &etag2).await,
+        folder.delete(&DavPath::root(), &etag2).await,
         Err(DavError::Forbidden)
     );
 }
 
 #[tokio::test]
 async fn integration_webdav_names_are_encoded() {
-    let vault = fresh_vault(USER, PASSWORD).await;
-    let odd = path("pasta com espaço/ação #1 ?%.age");
-    vault.mkcol(&path("pasta com espaço")).await.expect("mkcol");
-    vault
+    let folder = fresh_folder(USER, PASSWORD).await;
+    let odd = path("pasta com espaço/ação #1 ?%.md");
+    folder
+        .mkcol(&path("pasta com espaço"))
+        .await
+        .expect("mkcol");
+    folder
         .put(&odd, vec![42], Put::Create)
         .await
         .expect("put odd name");
-    let listing = vault
+    let listing = folder
         .propfind(&path("pasta com espaço"), Depth::One)
         .await
         .expect("propfind");
@@ -243,7 +246,7 @@ async fn integration_webdav_forbidden() {
         "the share is visible"
     );
     assert_eq!(
-        reader.put(&path("x.age"), vec![1], Put::Create).await,
+        reader.put(&path("x.md"), vec![1], Put::Create).await,
         Err(DavError::Forbidden)
     );
     assert_eq!(reader.mkcol(&path("notes")).await, Err(DavError::Forbidden));
@@ -257,7 +260,7 @@ async fn integration_webdav_insufficient_storage() {
 
     // The folder first: over its quota, the Nextcloud refuses even MKCOL
     // (507), and the new account's sample files may already fill 1 MB.
-    let vault = fresh_vault(OTHER, OTHER_PASSWORD).await;
+    let folder = fresh_folder(OTHER, OTHER_PASSWORD).await;
     let quota = net::client()
         .put(format!("{BASE}/ocs/v1.php/cloud/users/{OTHER}"))
         .basic_auth(USER, Some(PASSWORD))
@@ -269,8 +272,8 @@ async fn integration_webdav_insufficient_storage() {
     assert!(quota.status().is_success(), "set quota");
 
     assert_eq!(
-        vault
-            .put(&path("grande.age"), vec![0u8; 2 * 1024 * 1024], Put::Create)
+        folder
+            .put(&path("grande.md"), vec![0u8; 2 * 1024 * 1024], Put::Create)
             .await,
         Err(DavError::InsufficientStorage)
     );
@@ -343,14 +346,14 @@ fn fake_client(address: &str, http: reqwest::Client) -> Client {
 async fn integration_webdav_locked_and_server_errors() {
     let locked = fake_client(&fake_server(Some("423 Locked")).await, net::client());
     assert_eq!(
-        locked.put(&path("a.age"), vec![1; 1000], Put::Create).await,
+        locked.put(&path("a.md"), vec![1; 1000], Put::Create).await,
         Err(DavError::Locked)
     );
     let down = fake_client(
         &fake_server(Some("503 Service Unavailable")).await,
         net::client(),
     );
-    assert_eq!(down.get(&path("a.age")).await, Err(DavError::Server(503)));
+    assert_eq!(down.get(&path("a.md")).await, Err(DavError::Server(503)));
     assert_eq!(
         down.propfind(&DavPath::root(), Depth::Zero).await,
         Err(DavError::Server(503))
@@ -364,10 +367,7 @@ async fn integration_webdav_timeout_and_no_connection() {
         .build()
         .unwrap();
     let silent = fake_client(&fake_server(None).await, slow);
-    assert_eq!(
-        silent.get(&path("a.age")).await,
-        Err(DavError::NoConnection)
-    );
+    assert_eq!(silent.get(&path("a.md")).await, Err(DavError::NoConnection));
     // Nothing listens on this port.
     let nobody = fake_client("http://127.0.0.1:9", net::client());
     assert_eq!(nobody.mkcol(&path("x")).await, Err(DavError::NoConnection));

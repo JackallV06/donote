@@ -109,7 +109,7 @@ Medidas com 1.000 notas, servidor doméstico e conexão de 50 Mbps.
 - **Unidade (Rust):** formato da pasta (nomes de arquivo, front matter, campos desconhecidos preservados), cópia local, envio pendente, conflitos, mapeamento de erros. Compatibilidade: uma pasta de exemplo do Obsidian abre no DoNote, e o que o DoNote grava continua abrindo no Obsidian.
 - **Integração:** Nextcloud em Docker (imagem oficial), rodando só no GitHub Actions (D55). Cenários: Login Flow, pasta nova, salvar, renomear e mover, conflito entre dois clientes, versões, 401 e 507 simulados.
 - **Frontend:** Vitest e Testing Library.
-- **Ponta a ponta:** WebdriverIO com `tauri-driver` no Windows. No macOS, o `tauri-driver` não funciona [verificar]; usar roteiro manual.
+- **Ponta a ponta:** WebdriverIO com `tauri-driver` no Windows. No macOS, o `tauri-driver` não funciona: não existe driver do WKWebView (confirmado na documentação do Tauri em 22/12/2026). O serviço `@wdio/tauri-service` tem um servidor WebDriver embutido que funciona no macOS; avaliar quando os testes de ponta a ponta começarem. Até lá, roteiro manual no Mac.
 - **Teste do canário:** Windows e macOS (`04-armazenamento-e-seguranca.md`).
 
 ## Distribuição
