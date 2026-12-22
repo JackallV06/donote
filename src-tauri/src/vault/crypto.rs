@@ -86,10 +86,15 @@ impl WorkFactor {
 /// key and password.
 pub fn measure(factor: WorkFactor) -> Duration {
     let key = VaultKey::generate();
-    let password = SecretString::from("measurement only");
+    let password = random_password();
     let start = Instant::now();
     let _ = key.seal(&password, factor);
     start.elapsed()
+}
+
+/// A random password, for measurements and tests: never a user's.
+pub(crate) fn random_password() -> SecretString {
+    VaultKey::generate().to_text()
 }
 
 /// The vault key (the private half). Shown once to the user as the recovery
@@ -216,8 +221,11 @@ impl fmt::Debug for VaultKey {
 mod tests {
     use super::*;
 
+    /// The same random password for the whole test run.
     fn password() -> SecretString {
-        SecretString::from("uma senha longa o bastante para o cofre")
+        static PASSWORD: std::sync::LazyLock<SecretString> =
+            std::sync::LazyLock::new(random_password);
+        PASSWORD.clone()
     }
 
     #[test]
@@ -267,8 +275,7 @@ mod tests {
         let opened = VaultKey::open(&sealed, &password()).unwrap();
         assert_eq!(opened.recipient(), key.recipient());
         assert_eq!(
-            VaultKey::open(&sealed, &SecretString::from("outra senha qualquer, errada"))
-                .unwrap_err(),
+            VaultKey::open(&sealed, &random_password()).unwrap_err(),
             CryptoError::WrongPassword
         );
     }

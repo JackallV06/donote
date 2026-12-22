@@ -14,10 +14,12 @@ use std::process::{Command, Output};
 
 use age::secrecy::{ExposeSecret, SecretString};
 
-use super::crypto::{VaultKey, WorkFactor};
+use super::crypto::{VaultKey, WorkFactor, random_password};
 
 const TEXT: &[u8] = "# Nota de teste\n\nAcentuação, emoji 🗒️ e\u{0}bytes nulos.\n".as_bytes();
-const PASSWORD: &str = "senha de teste longa o bastante, 15+";
+/// Random for each run: never a real password.
+static PASSWORD: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| random_password().expose_secret().to_owned());
 
 struct Age {
     dir: PathBuf,
@@ -168,14 +170,14 @@ fn interop_donote_identity_file_opens_in_the_age_cli_with_the_password() {
     // The highest factor the DoNote may pick: the age CLI must still accept it.
     write(
         &sealed,
-        &key.seal(&SecretString::from(PASSWORD), WorkFactor::MAX),
+        &key.seal(&SecretString::from(PASSWORD.as_str()), WorkFactor::MAX),
     );
 
     let output = ok(age
         .tool("age")
         .args(["-d", "-j", "batchpass"])
         .arg(&sealed)
-        .env("AGE_PASSPHRASE", PASSWORD)
+        .env("AGE_PASSPHRASE", PASSWORD.as_str())
         .output()
         .unwrap());
     let text = String::from_utf8(output.stdout).unwrap();
@@ -199,13 +201,13 @@ fn interop_age_cli_identity_file_opens_in_the_donote_with_the_password() {
         .args(["-e", "-j", "batchpass", "-o"])
         .arg(&sealed)
         .arg(&key_file)
-        .env("AGE_PASSPHRASE", PASSWORD)
+        .env("AGE_PASSPHRASE", PASSWORD.as_str())
         .output()
         .unwrap());
 
     let key = VaultKey::open(
         &std::fs::read(&sealed).unwrap(),
-        &SecretString::from(PASSWORD),
+        &SecretString::from(PASSWORD.as_str()),
     )
     .unwrap();
     let derived = ok(age
