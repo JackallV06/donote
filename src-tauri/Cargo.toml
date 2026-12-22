@@ -42,6 +42,7 @@ thiserror = "2"
 # WebDAV multistatus answers (docs/05). Pre-1.0: version pinned.
 quick-xml = "=0.42.0"
 percent-encoding = "2.3"
+age = { version = "=0.13.0", default-features = false }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time", "test-util", "net", "io-util"] }
@@ -81,3 +82,17 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Tests and development builds: the vault's password protection (scrypt) is
+# hundreds of times slower without optimizations, which makes the tests at
+# the real work factor take minutes (story 0.1-08).
+[profile.dev.package.scrypt]
+opt-level = 3
+[profile.dev.package.salsa20]
+opt-level = 3
+[profile.dev.package.pbkdf2]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
+[profile.dev.package.hmac]
+opt-level = 3

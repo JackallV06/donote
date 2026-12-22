@@ -60,6 +60,11 @@ jobs:
       - name: The core refuses a network that inspects HTTPS
         shell: bash
         run: bash tests/inspection/run.sh
+      # Story 0.1-08: files of the DoNote open with the official age tool
+      # and the other way round.
+      - name: Works with the official age tool
+        shell: bash
+        run: bash tests/age/run.sh
       - name: IPC bindings are up to date (tauri-specta)
         shell: bash
         run: git diff --exit-code -- src/ipc/bindings.ts
