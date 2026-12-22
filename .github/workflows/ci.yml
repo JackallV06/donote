@@ -53,6 +53,13 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
+      # Story 0.1-07 (D18): a network that inspects HTTPS, played by
+      # mitmproxy with its authority in the system store. CI only.
+      - name: Inspecting proxy (mitmproxy)
+        run: pipx install mitmproxy==12.3.2
+      - name: The core refuses a network that inspects HTTPS
+        shell: bash
+        run: bash tests/inspection/run.sh
       - name: IPC bindings are up to date (tauri-specta)
         shell: bash
         run: git diff --exit-code -- src/ipc/bindings.ts

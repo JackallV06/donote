@@ -48,6 +48,8 @@ tokio = { version = "1", features = ["rt", "macros", "time", "test-util", "net",
 # Integration tests only: a browser-like client with cookies (auth/integration_tests.rs).
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider", "cookies", "form", "json"] }
 base64 = "0.22"
+# Tests only: self-signed certificates for the "insecure network" tests (0.1-07).
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 
 [target.'cfg(windows)'.dependencies]
 # Same versions as Tauri's own WebView2 binding (wry); update together with Tauri.
