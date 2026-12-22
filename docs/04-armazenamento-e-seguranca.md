@@ -16,7 +16,7 @@ Até 22/12/2026 este documento descrevia um cofre criptografado e a política "z
 
 ## Pasta das notas no Nextcloud
 
-O usuário escolhe a pasta no primeiro uso (padrão: `DoNote`). Ela é uma pasta comum, que o Obsidian, o app do Nextcloud e o navegador conseguem abrir (D69).
+O usuário escolhe a pasta no primeiro uso (padrão: `DoNote`). Ela é uma pasta comum, que o Obsidian, o app do Nextcloud e o navegador conseguem abrir (D69, decidido pelo dono).
 
 ```
 /DoNote/
