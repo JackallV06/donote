@@ -33,8 +33,8 @@ pub use path::DavPath;
 pub enum DavError {
     #[error("no connection")]
     NoConnection,
-    #[error("insecure network")]
-    InsecureNetwork,
+    #[error("invalid certificate")]
+    InvalidCertificate,
     /// 401: app password revoked or wrong.
     #[error("unauthorized")]
     Unauthorized,
@@ -84,7 +84,7 @@ impl From<NetError> for DavError {
     fn from(e: NetError) -> Self {
         match e {
             NetError::NoConnection => Self::NoConnection,
-            NetError::InsecureNetwork => Self::InsecureNetwork,
+            NetError::InvalidCertificate => Self::InvalidCertificate,
             NetError::Unauthorized => Self::Unauthorized,
             NetError::Server(s) => from_status(s),
             NetError::NotNextcloud | NetError::Unexpected => Self::Unexpected,
@@ -380,8 +380,8 @@ mod tests {
         assert_eq!(from_status(507), DavError::InsufficientStorage);
         assert_eq!(from_status(503), DavError::Server(503));
         assert_eq!(
-            DavError::from(NetError::InsecureNetwork),
-            DavError::InsecureNetwork
+            DavError::from(NetError::InvalidCertificate),
+            DavError::InvalidCertificate
         );
         assert_eq!(
             DavError::from(NetError::NoConnection),

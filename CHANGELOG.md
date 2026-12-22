@@ -16,7 +16,7 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - No Windows, se a página do app travar, o navegador interno não consegue mais gravar a cópia da memória (que levava o texto da nota). O teste derruba a página de propósito para provar isso.
 - O DoNote fica fora do Relatório de Erros do Windows.
 - O DoNote aparece normalmente em capturas, gravações e compartilhamentos de tela, como o Obsidian e o Joplin (decisão D64).
-- Numa rede que inspeciona HTTPS (comum em empresas), o DoNote recusa a conexão antes de mandar qualquer coisa, inclusive a senha de aplicativo, e diz que a rede é insegura. Sem internet, ele diz que está sem conexão. Os dois casos são testados a cada mudança no código, no Windows e no Linux. Isso vai mudar: pela decisão D65 a D67, o DoNote passará a funcionar nessas redes, como o Joplin.
+- O DoNote confia nas mesmas autoridades de certificado que o seu sistema, como o navegador e o Joplin (decisão D67): funciona numa rede de empresa que inspeciona HTTPS. Em troca, o equipamento dessa rede pode ver o que passa por ela. Um certificado inválido no seu Nextcloud (vencido, por exemplo) é recusado; sem internet, ele diz que está sem conexão. Os casos são testados a cada mudança no código, no Windows e no Linux.
 - Copiar e recortar no app não deixam o texto no histórico da área de transferência nem na nuvem da Microsoft; no Mac, os programas de histórico são avisados para ignorar a cópia. Se a cópia falhar, o recorte não apaga o texto.
 
 ### Mudanças

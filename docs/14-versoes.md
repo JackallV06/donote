@@ -130,7 +130,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | TypeScript / Vite | 6.0 (a 7 ainda não é aceita pelo `typescript-eslint`) / 8.4.3 | v0.1 (0.1-01) |
 | React | 19.3.1 | v0.1 (0.1-01) |
 | `tauri-specta` / `specta` / `specta-typescript` | =2.0.0-rc.30 / =2.0.0-rc.29 / =0.0.16 (sem versão estável para o Tauri 2, D59) | v0.1 (0.1-03) |
-| `reqwest` / `rustls` / `webpki-roots` | =0.13.5 (sem as raízes do sistema) / 0.23 com `aws-lc-rs` / =1.0.12 (sai quando a D67 estiver no código) | v0.1 (0.1-05) |
+| `reqwest` / `rustls` / `rustls-platform-verifier` | =0.13.5 / 0.23 com `aws-lc-rs` / =0.7.1 (autoridades do sistema, D67; substitui `webpki-roots`) | v0.1 (0.1-05, revisto em 22/12/2026) |
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
 | `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |

@@ -64,7 +64,7 @@ export const tauriEvents = {
 
 /* Types */
 /**  Errors the screen can show. They carry no secret. */
-export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InsecureNetwork" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | { kind: "Unexpected" };
+export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | { kind: "Unexpected" };
 
 /**  What the screen may know about the session: no password. */
 export type LoginInfo = {

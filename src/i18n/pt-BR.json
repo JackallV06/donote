@@ -13,7 +13,7 @@
   "loginTemp.tryAgain": "Tentar de novo",
   "loginTemp.error.notNextcloud": "Não encontramos um Nextcloud em “{server}”. Confira o endereço que você usa no navegador.",
   "loginTemp.error.noConnection": "Não foi possível conectar a “{server}”. Confira sua internet e o endereço.",
-  "loginTemp.error.insecureNetwork": "A conexão passa por um intermediário antes de chegar ao seu Nextcloud, o que é comum em redes de empresas. Para proteger seu acesso, o DoNote não envia nada por ela. Conecte-se a outra rede para abrir suas notas.",
+  "loginTemp.error.invalidCertificate": "O certificado do seu Nextcloud não é válido (pode ter vencido). O DoNote não envia nada até isso ser corrigido.",
   "loginTemp.error.timedOut": "O tempo para entrar acabou. Tente de novo.",
   "loginTemp.error.notHttps": "O DoNote só se conecta por https://.",
   "loginTemp.error.keychain": "Não foi possível guardar o login neste computador.",

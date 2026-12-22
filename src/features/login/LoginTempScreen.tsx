@@ -116,8 +116,8 @@ export function message(error: LoginError, server: string): string {
       return t("loginTemp.error.notNextcloud", { server });
     case "NoConnection":
       return t("loginTemp.error.noConnection", { server });
-    case "InsecureNetwork":
-      return t("loginTemp.error.insecureNetwork");
+    case "InvalidCertificate":
+      return t("loginTemp.error.invalidCertificate");
     case "TimedOut":
       return t("loginTemp.error.timedOut");
     case "NotHttps":
