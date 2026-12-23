@@ -17,10 +17,10 @@ use tokio::sync::watch;
 use super::login_flow::{self, Poll};
 use super::server::ServerUrl;
 use crate::net;
+use crate::test_support::admin_password;
 
 const BASE: &str = "http://127.0.0.1:8080";
 const USER: &str = "donote-test";
-const PASSWORD: &str = "donote-test-only-password";
 
 #[tokio::test]
 async fn integration_login_flow_approve_use_and_revoke() {
@@ -111,7 +111,7 @@ async fn approve_like_a_browser(login_url: &str) {
     // An app password of the test user, as the apptoken route expects.
     let app_password: serde_json::Value = browser
         .get(format!("{BASE}/ocs/v2.php/core/getapppassword"))
-        .basic_auth(USER, Some(PASSWORD))
+        .basic_auth(USER, Some(admin_password()))
         .header("OCS-APIREQUEST", "true")
         .header("Accept", "application/json")
         .send()

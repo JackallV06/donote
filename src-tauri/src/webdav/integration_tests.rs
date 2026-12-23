@@ -13,10 +13,10 @@ use tokio::net::TcpListener;
 
 use super::{Client, DavError, DavPath, Depth, Etag, Put, credentials};
 use crate::net;
+use crate::test_support::{admin_password, random_password};
 
 const BASE: &str = "http://127.0.0.1:8080";
 const USER: &str = "donote-test";
-const PASSWORD: &str = "donote-test-only-password";
 const TEST_FOLDER: &str = "DoNote-testes";
 
 fn path(p: &str) -> DavPath {
@@ -56,7 +56,7 @@ async fn folder_etag(client: &Client, p: &DavPath) -> Etag {
 
 #[tokio::test]
 async fn integration_webdav_every_operation() {
-    let folder = fresh_folder(USER, PASSWORD).await;
+    let folder = fresh_folder(USER, &admin_password()).await;
     let notes = path("notes");
 
     // MKCOL, and MKCOL of what exists.
@@ -152,7 +152,7 @@ async fn integration_webdav_every_operation() {
 
 #[tokio::test]
 async fn integration_webdav_names_are_encoded() {
-    let folder = fresh_folder(USER, PASSWORD).await;
+    let folder = fresh_folder(USER, &admin_password()).await;
     let odd = path("pasta com espaço/ação #1 ?%.md");
     folder
         .mkcol(&path("pasta com espaço"))
@@ -171,7 +171,7 @@ async fn integration_webdav_names_are_encoded() {
 
 #[tokio::test]
 async fn integration_webdav_unauthorized() {
-    let creds = credentials(BASE, USER, "senha-errada");
+    let creds = credentials(BASE, USER, &random_password());
     let client = Client::new(net::client(), &creds, USER, &path(TEST_FOLDER)).unwrap();
     assert_eq!(
         client.propfind(&DavPath::root(), Depth::Zero).await,
@@ -189,7 +189,7 @@ async fn integration_webdav_unauthorized() {
 async fn create_user(user: &str, password: &str) {
     let created = net::client()
         .post(format!("{BASE}/ocs/v1.php/cloud/users"))
-        .basic_auth(USER, Some(PASSWORD))
+        .basic_auth(USER, Some(admin_password()))
         .header("OCS-APIREQUEST", "true")
         .form(&[("userid", user), ("password", password)])
         .send()
@@ -203,12 +203,12 @@ async fn integration_webdav_forbidden() {
     // Another account shares a folder read-only with the test user: writing
     // in it is refused with 403.
     const OWNER: &str = "donote-dona-da-pasta";
-    const OWNER_PASSWORD: &str = "Pasta-de-teste-do-DoNote-5521";
+    let owner_password = random_password();
     const SHARED: &str = "Somente-leitura-DoNote";
-    create_user(OWNER, OWNER_PASSWORD).await;
+    create_user(OWNER, &owner_password).await;
     let owner = Client::connect(
         net::client(),
-        &credentials(BASE, OWNER, OWNER_PASSWORD),
+        &credentials(BASE, OWNER, &owner_password),
         &DavPath::root(),
     )
     .await
@@ -221,7 +221,7 @@ async fn integration_webdav_forbidden() {
         .post(format!(
             "{BASE}/ocs/v2.php/apps/files_sharing/api/v1/shares"
         ))
-        .basic_auth(OWNER, Some(OWNER_PASSWORD))
+        .basic_auth(OWNER, Some(&owner_password))
         .header("OCS-APIREQUEST", "true")
         .form(&[
             ("path", format!("/{SHARED}").as_str()),
@@ -236,7 +236,7 @@ async fn integration_webdav_forbidden() {
 
     let reader = Client::connect(
         net::client(),
-        &credentials(BASE, USER, PASSWORD),
+        &credentials(BASE, USER, &admin_password()),
         &path(SHARED),
     )
     .await
@@ -255,15 +255,15 @@ async fn integration_webdav_forbidden() {
 async fn integration_webdav_insufficient_storage() {
     // A second user with a 1 MB quota; created by the admin test user.
     const OTHER: &str = "donote-cota";
-    const OTHER_PASSWORD: &str = "Cota-de-teste-do-DoNote-7319";
-    create_user(OTHER, OTHER_PASSWORD).await;
+    let other_password = random_password();
+    create_user(OTHER, &other_password).await;
 
     // The folder first: over its quota, the Nextcloud refuses even MKCOL
     // (507), and the new account's sample files may already fill 1 MB.
-    let folder = fresh_folder(OTHER, OTHER_PASSWORD).await;
+    let folder = fresh_folder(OTHER, &other_password).await;
     let quota = net::client()
         .put(format!("{BASE}/ocs/v1.php/cloud/users/{OTHER}"))
-        .basic_auth(USER, Some(PASSWORD))
+        .basic_auth(USER, Some(admin_password()))
         .header("OCS-APIREQUEST", "true")
         .form(&[("key", "quota"), ("value", "1048576")])
         .send()
@@ -335,7 +335,7 @@ async fn read_request(socket: &mut tokio::net::TcpStream) {
 fn fake_client(address: &str, http: reqwest::Client) -> Client {
     Client::new(
         http,
-        &credentials(address, USER, PASSWORD),
+        &credentials(address, USER, &admin_password()),
         USER,
         &path(TEST_FOLDER),
     )

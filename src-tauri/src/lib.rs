@@ -7,6 +7,8 @@ mod canary;
 mod commands;
 mod net;
 mod security;
+#[cfg(test)]
+mod test_support;
 mod webdav;
 
 use tauri::Manager;

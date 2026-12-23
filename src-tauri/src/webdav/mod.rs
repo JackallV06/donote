@@ -404,7 +404,11 @@ mod tests {
 
     #[test]
     fn urls_encode_user_folder_and_path() {
-        let c = credentials("https://nuvem.exemplo.com.br/nc", "ana@exemplo.com.br", "x");
+        let c = credentials(
+            "https://nuvem.exemplo.com.br/nc",
+            "ana@exemplo.com.br",
+            &crate::test_support::random_password(),
+        );
         let folder = DavPath::parse("DoNote testes").unwrap();
         let client = Client::new(net::client(), &c, "ana lúcia", &folder).unwrap();
         assert_eq!(

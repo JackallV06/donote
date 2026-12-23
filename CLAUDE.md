@@ -124,6 +124,6 @@ Funcionando desde a 0.1-01:
 
 - `pnpm build:canary` e depois `pnpm test:canary` (e `pnpm test:canary --control`): teste do canário. A varredura local de um computador com muitos dados pode levar vários minutos e pesar na memória; o lugar de referência é o workflow "Canary" no CI
 
-- `docker compose -f tests/nextcloud/compose.yml up -d --wait` e depois `bash tests/nextcloud/check.sh`: sobe o Nextcloud de teste (35.0.4) e confere versão e WebDAV; roda só no CI, job "nextcloud" (D55)
+- Com `DONOTE_TEST_PASSWORD` definida (o CI inventa uma a cada execução), `docker compose -f tests/nextcloud/compose.yml up -d --wait` e depois `bash tests/nextcloud/check.sh`: sobe o Nextcloud de teste (35.0.4) e confere versão e WebDAV; roda só no CI, job "nextcloud" (D55)
 
 No Windows, o terminal desta sessão pode não enxergar ferramentas recém-instaladas: recarregue o PATH com `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')`.
