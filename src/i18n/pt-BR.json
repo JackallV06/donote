@@ -66,5 +66,13 @@
   "firstUse.error.invalidCertificate": "O certificado do seu Nextcloud não é válido (pode ter vencido). O DoNote não envia nada até isso ser corrigido.",
   "firstUse.error.notHttps": "O DoNote só se conecta por https://.",
   "firstUse.error.keychain": "Não foi possível guardar o login neste computador.",
-  "firstUse.error.other": "Algo deu errado. Tente de novo."
+  "firstUse.error.other": "Algo deu errado. Tente de novo.",
+  "listTemp.title": "Notas (tela provisória da v0.2)",
+  "listTemp.downloading": "Baixando {done} de {total} notas…",
+  "listTemp.empty": "Sua pasta de notas está pronta.",
+  "listTemp.login": "Entre no Nextcloud",
+  "listTemp.tryAgain": "Tentar de novo",
+  "listTemp.error.folderNotFound": "A pasta {folder} não existe mais em {server}. Ela pode ter sido renomeada ou apagada. Suas notas continuam neste computador.",
+  "listTemp.error.revoked": "O Nextcloud não aceita mais o acesso deste computador. Entre de novo; suas alterações não enviadas continuam guardadas.",
+  "listTemp.error.invalidCertificate": "O certificado do seu Nextcloud não é válido (pode ter vencido). O DoNote não envia nada até isso ser corrigido; suas alterações ficam guardadas neste computador."
 }
