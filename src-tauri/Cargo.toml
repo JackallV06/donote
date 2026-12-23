@@ -45,6 +45,8 @@ percent-encoding = "2.3"
 # Notes folder format (docs/04, D69): note ids and front matter reading.
 uuid = { version = "1", features = ["v4"] }
 yaml-rust2 = "0.13"
+# Download of the notes folder: 8 requests at a time (docs/03).
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time", "test-util", "net", "io-util"] }

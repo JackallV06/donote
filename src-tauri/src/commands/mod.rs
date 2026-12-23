@@ -3,6 +3,7 @@
 //! tauri-specta into `src/ipc/bindings.ts`.
 
 use serde::Serialize;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::auth::server::ServerUrl;
@@ -10,6 +11,8 @@ use crate::auth::{self, AuthState, LoginError, LoginInfo};
 use crate::net;
 use crate::security::clipboard::ClipboardState;
 use crate::settings::{Computer, Settings, SettingsError, SettingsState};
+use crate::store::{Listing, LocalCopy};
+use crate::sync::download::{self, DownloadError, Progress};
 use crate::webdav::{Client, DavError, DavPath};
 
 /// Opens the Nextcloud login window and waits for the approval (docs/05).
@@ -205,6 +208,84 @@ pub fn clipboard_copy_text(state: State<'_, ClipboardState>, text: String) -> Re
     state.copy(&text).map_err(|e| e.to_string())
 }
 
+/// The local copy of this run; one download at a time.
+pub struct CopyState(pub tokio::sync::Mutex<LocalCopy>);
+
+/// What the download can report. No path, no title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
+pub enum SyncError {
+    NotLoggedIn,
+    NoFolder,
+    NoConnection,
+    InvalidCertificate,
+    Unauthorized,
+    /// docs/05: the notes folder was renamed or deleted in the Nextcloud.
+    FolderNotFound,
+    Disk,
+    Unexpected,
+}
+
+impl From<DavError> for SyncError {
+    fn from(e: DavError) -> Self {
+        match e {
+            DavError::NoConnection => Self::NoConnection,
+            DavError::InvalidCertificate => Self::InvalidCertificate,
+            DavError::Unauthorized => Self::Unauthorized,
+            DavError::NotFound => Self::FolderNotFound,
+            _ => Self::Unexpected,
+        }
+    }
+}
+
+/// What came down, for the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadResult {
+    pub downloaded: u32,
+    pub removed: u32,
+}
+
+/// Notebooks and notes of the local copy, at once and without network
+/// (docs/03, "Abrir o app", step 2).
+#[tauri::command]
+pub async fn notes_list(copy: State<'_, CopyState>) -> Result<Listing, ()> {
+    Ok(copy.0.lock().await.list())
+}
+
+/// Brings the notes folder into the local copy (docs/03, steps 3 and 4),
+/// sending "Baixando N de M notas…" progress on `on_progress`.
+#[tauri::command]
+pub async fn notes_download(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    copy: State<'_, CopyState>,
+    on_progress: Channel<Progress>,
+) -> Result<DownloadResult, SyncError> {
+    let credentials = auth.credentials().ok_or(SyncError::NotLoggedIn)?;
+    let folder = settings.get().notes_folder.ok_or(SyncError::NoFolder)?;
+    let folder_path = DavPath::parse(&folder).map_err(|_| SyncError::NoFolder)?;
+    let source = format!(
+        "{}/{}/{}",
+        credentials.server, credentials.login_name, folder
+    );
+    let client = Client::connect(net::client(), &credentials, &folder_path).await?;
+    let copy = copy.0.lock().await;
+    let summary = download::download_all(&client, &copy, &source, |p| {
+        let _ = on_progress.send(p);
+    })
+    .await
+    .map_err(|e| match e {
+        DownloadError::Remote(e) => e.into(),
+        DownloadError::Disk => SyncError::Disk,
+    })?;
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    Ok(DownloadResult {
+        downloaded: count(summary.downloaded),
+        removed: count(summary.removed),
+    })
+}
+
 /// The commands of the shipped app.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
@@ -219,7 +300,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         settings_get,
         settings_set_computer,
         folders_list,
-        notes_folder_choose
+        notes_folder_choose,
+        notes_list,
+        notes_download
     ])
 }
 
