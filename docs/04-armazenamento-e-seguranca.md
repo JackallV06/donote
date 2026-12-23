@@ -79,7 +79,7 @@ Os números das regras removidas ficam reservados, para não renumerar as outras
 
 | Regra | O que exige |
 |---|---|
-| Z1 | O texto das notas só fica em dois lugares: a cópia local (`com.donote.desktop/notas/`) e o Nextcloud. Nenhum outro arquivo, banco, cache ou temporário recebe conteúdo de nota, exceto o que o usuário exporta de propósito. Configurações (`tauri-plugin-store`) aceitam só: servidor, usuário, pasta das notas, preferências de tela |
+| Z1 | O texto das notas só fica em dois lugares: a cópia local (`com.donote.desktop/notas/`) e o Nextcloud. Nenhum outro arquivo, banco, cache ou temporário recebe conteúdo de nota, exceto o que o usuário exporta de propósito. Configurações (`settings.json`, D71) aceitam só: servidor, usuário, pasta das notas, tipo de computador, lembrar o login e preferências de tela. A lista é o tipo `Settings` do núcleo; arquivo com outra chave é recusado |
 | Z2 | Webview em modo anônimo (`incognito: true`). Proibido usar `localStorage`, `sessionStorage`, IndexedDB, Cache API, cookies e service worker (regra de lint e teste) |
 | Z3 | Toda rede sai do núcleo em Rust. Sem cache HTTP em disco |
 | Z4 | Imagens e anexos chegam à webview por `donote://`, lidos da cópia local. Nunca por arquivo temporário |

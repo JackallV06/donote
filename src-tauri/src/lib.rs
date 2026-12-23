@@ -7,6 +7,7 @@ mod canary;
 mod commands;
 mod net;
 mod security;
+mod settings;
 #[cfg(test)]
 mod test_support;
 mod webdav;
