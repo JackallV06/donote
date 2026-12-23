@@ -2,27 +2,191 @@
 //! (docs/03-arquitetura.md). Types are generated for the frontend by
 //! tauri-specta into `src/ipc/bindings.ts`.
 
+use serde::Serialize;
+use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
+use crate::auth::server::ServerUrl;
 use crate::auth::{self, AuthState, LoginError, LoginInfo};
+use crate::net;
 use crate::security::clipboard::ClipboardState;
+use crate::settings::{Computer, Settings, SettingsError, SettingsState};
+use crate::store::{Listing, LocalCopy};
+use crate::sync::download::{self, DownloadError, Progress};
+use crate::webdav::{Client, DavError, DavPath};
 
 /// Opens the Nextcloud login window and waits for the approval (docs/05).
-/// Returns the session without the password.
+/// Returns the session without the password. `remember` empty means the
+/// setting of this computer. The server and the login name
+/// go to the settings, so the next start finds the remembered login.
 #[tauri::command]
 pub async fn login_start(
     app: AppHandle,
     state: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
     server: String,
-    remember: bool,
+    remember: Option<bool>,
 ) -> Result<LoginInfo, LoginError> {
-    auth::login(&app, &state, &server, remember).await
+    // Without a choice on the screen, "Lembrar o login" as set (D25).
+    let remember = remember.unwrap_or_else(|| settings.get().remembers_login());
+    let info = auth::login(&app, &state, &server, remember).await?;
+    settings
+        .update(|s| {
+            s.server = Some(info.server.clone());
+            s.login_name = Some(info.login_name.clone());
+        })
+        .map_err(|_| LoginError::Unexpected)?;
+    Ok(info)
+}
+
+/// Acesso-03: checks that the address is a Nextcloud and returns it
+/// normalized (`https://host`), as the app keeps it.
+#[tauri::command]
+pub async fn server_check(address: String) -> Result<String, LoginError> {
+    let server = ServerUrl::parse(&address)?;
+    auth::login_flow::check_server(&net::client(), &server).await?;
+    Ok(server.to_string())
+}
+
+/// The settings of this computer (no secret is ever in them).
+#[tauri::command]
+pub fn settings_get(settings: State<'_, SettingsState>) -> Settings {
+    settings.get()
+}
+
+/// Acesso-02: the kind of computer. "Lembrar o login" goes back to the
+/// default of that kind (D25).
+#[tauri::command]
+pub fn settings_set_computer(
+    settings: State<'_, SettingsState>,
+    computer: Computer,
+) -> Result<Settings, SettingsError> {
+    settings.update(|s| {
+        s.computer = Some(computer);
+        s.remember_login = None;
+    })
+}
+
+/// A folder of the picker (Acesso-05). `path` is relative to the user's
+/// files and is what the screen sends back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderItem {
+    pub name: String,
+    pub path: String,
+    pub shared: bool,
+}
+
+/// Errors of the folder picker. They carry no path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
+pub enum FolderError {
+    NotLoggedIn,
+    NoConnection,
+    InvalidCertificate,
+    Unauthorized,
+    InvalidName,
+    AlreadyExists,
+    Forbidden,
+    NotFound,
+    InsufficientStorage,
+    Settings,
+    Unexpected,
+}
+
+impl From<DavError> for FolderError {
+    fn from(e: DavError) -> Self {
+        match e {
+            DavError::NoConnection => Self::NoConnection,
+            DavError::InvalidCertificate => Self::InvalidCertificate,
+            DavError::Unauthorized => Self::Unauthorized,
+            DavError::Forbidden => Self::Forbidden,
+            DavError::NotFound | DavError::ParentNotFound => Self::NotFound,
+            DavError::AlreadyExists => Self::AlreadyExists,
+            DavError::InsufficientStorage => Self::InsufficientStorage,
+            _ => Self::Unexpected,
+        }
+    }
+}
+
+async fn files_client(auth: &AuthState) -> Result<Client, FolderError> {
+    let credentials = auth.credentials().ok_or(FolderError::NotLoggedIn)?;
+    Ok(Client::connect(net::client(), &credentials, &DavPath::root()).await?)
+}
+
+fn folder_path(path: &str) -> Result<DavPath, FolderError> {
+    DavPath::parse(path).map_err(|_| FolderError::InvalidName)
+}
+
+/// Acesso-05: the folders inside `path` ("" is the root, "Arquivos").
+#[tauri::command]
+pub async fn folders_list(
+    auth: State<'_, AuthState>,
+    path: String,
+) -> Result<Vec<FolderItem>, FolderError> {
+    let path = folder_path(&path)?;
+    let client = files_client(&auth).await?;
+    let folders = client.list_folders(&path).await?;
+    Ok(folders
+        .into_iter()
+        .filter_map(|e| {
+            Some(FolderItem {
+                name: e.path.name()?.to_string(),
+                path: e.path.segments().join("/"),
+                shared: e.shared,
+            })
+        })
+        .collect())
+}
+
+/// Acesso-05 "Continuar": creates the folder when it is new ("Será
+/// criada") and keeps it as the notes folder.
+#[tauri::command]
+pub async fn notes_folder_choose(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    path: String,
+    create: bool,
+) -> Result<Settings, FolderError> {
+    let folder = folder_path(&path)?;
+    if folder.is_root() {
+        return Err(FolderError::InvalidName);
+    }
+    if create {
+        files_client(&auth).await?.mkcol(&folder).await?;
+    }
+    settings
+        .update(|s| s.notes_folder = Some(folder.segments().join("/")))
+        .map_err(|_| FolderError::Settings)
+}
+
+/// "Abrir no navegador" while waiting for the approval (docs/07, step 4).
+#[tauri::command]
+pub fn login_open_in_browser(state: State<'_, AuthState>) -> Result<(), LoginError> {
+    state.open_login_in_browser()
 }
 
 /// "Cancelar" while waiting for the approval.
 #[tauri::command]
 pub fn login_cancel(state: State<'_, AuthState>) {
     state.cancel_login();
+}
+
+/// At start: the session, restored from the keyring when this computer
+/// remembers the login (docs/03, step 1).
+#[tauri::command]
+pub fn session_restore(
+    state: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+) -> Option<LoginInfo> {
+    if let Some(info) = state.info() {
+        return Some(info);
+    }
+    let s = settings.get();
+    if !s.remembers_login() {
+        return None;
+    }
+    auth::restore(&state, s.server.as_deref()?, s.login_name.as_deref()?)
 }
 
 /// The current session, if any.
@@ -44,14 +208,101 @@ pub fn clipboard_copy_text(state: State<'_, ClipboardState>, text: String) -> Re
     state.copy(&text).map_err(|e| e.to_string())
 }
 
+/// The local copy of this run; one download at a time.
+pub struct CopyState(pub tokio::sync::Mutex<LocalCopy>);
+
+/// What the download can report. No path, no title.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
+pub enum SyncError {
+    NotLoggedIn,
+    NoFolder,
+    NoConnection,
+    InvalidCertificate,
+    Unauthorized,
+    /// docs/05: the notes folder was renamed or deleted in the Nextcloud.
+    FolderNotFound,
+    Disk,
+    Unexpected,
+}
+
+impl From<DavError> for SyncError {
+    fn from(e: DavError) -> Self {
+        match e {
+            DavError::NoConnection => Self::NoConnection,
+            DavError::InvalidCertificate => Self::InvalidCertificate,
+            DavError::Unauthorized => Self::Unauthorized,
+            DavError::NotFound => Self::FolderNotFound,
+            _ => Self::Unexpected,
+        }
+    }
+}
+
+/// What came down, for the screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadResult {
+    pub downloaded: u32,
+    pub removed: u32,
+}
+
+/// Notebooks and notes of the local copy, at once and without network
+/// (docs/03, "Abrir o app", step 2).
+#[tauri::command]
+pub async fn notes_list(copy: State<'_, CopyState>) -> Result<Listing, ()> {
+    Ok(copy.0.lock().await.list())
+}
+
+/// Brings the notes folder into the local copy (docs/03, steps 3 and 4),
+/// sending "Baixando N de M notas…" progress on `on_progress`.
+#[tauri::command]
+pub async fn notes_download(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    copy: State<'_, CopyState>,
+    on_progress: Channel<Progress>,
+) -> Result<DownloadResult, SyncError> {
+    let credentials = auth.credentials().ok_or(SyncError::NotLoggedIn)?;
+    let folder = settings.get().notes_folder.ok_or(SyncError::NoFolder)?;
+    let folder_path = DavPath::parse(&folder).map_err(|_| SyncError::NoFolder)?;
+    let source = format!(
+        "{}/{}/{}",
+        credentials.server, credentials.login_name, folder
+    );
+    let client = Client::connect(net::client(), &credentials, &folder_path).await?;
+    let copy = copy.0.lock().await;
+    let summary = download::download_all(&client, &copy, &source, |p| {
+        let _ = on_progress.send(p);
+    })
+    .await
+    .map_err(|e| match e {
+        DownloadError::Remote(e) => e.into(),
+        DownloadError::Disk => SyncError::Disk,
+    })?;
+    let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    Ok(DownloadResult {
+        downloaded: count(summary.downloaded),
+        removed: count(summary.removed),
+    })
+}
+
 /// The commands of the shipped app.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new().commands(tauri_specta::collect_commands![
         clipboard_copy_text,
         login_start,
         login_cancel,
+        login_open_in_browser,
         login_info,
-        logout
+        session_restore,
+        logout,
+        server_check,
+        settings_get,
+        settings_set_computer,
+        folders_list,
+        notes_folder_choose,
+        notes_list,
+        notes_download
     ])
 }
 

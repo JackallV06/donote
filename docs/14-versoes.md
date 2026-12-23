@@ -135,6 +135,8 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
 | CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 | v0.1 (0.1-09) |
+| Lucide (`lucide-react`) / Radix (`@radix-ui/react-alert-dialog`) | 1.95 / 1.2 | v0.2 (0.2-02) |
+| `uuid` / `yaml-rust2` / `futures-util` | 1 (v4) / 0.13 / 0.3 | v0.2 (0.2-03 e 0.2-04) |
 | `tantivy` | | v0.4 |
 | Nextcloud mínimo | 35 (servidor do dono: 35.0.4) | 15/12/2026, informado pelo dono |
 | Windows mínimo | Windows 10 (o WebView2 não roda em versões anteriores) | v0.1 |
@@ -160,4 +162,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 1.7 | 16/12/2026 | Sem proteção contra captura de tela: sai a regra Z13 e a opção "Esconder em capturas de tela" (D64, substitui a D17) |
 | 3.0 | 22/12/2026 | Sem criptografia de ponta a ponta (D65): notas em Markdown comum, legíveis no Obsidian e no Nextcloud; cópia local com sincronização nos dois sentidos (D66); redes que inspecionam HTTPS aceitas (D67); ficam as proteções que não atrapalham (D68); formato da pasta decidido (D69); textos novos da interface aprovados pelo dono. `04-cofre-e-seguranca.md` vira `04-armazenamento-e-seguranca.md`; `10-futuro-copia-offline.md` sai. Plano refeito a partir da v0.2. A 2.0 (chave pós-quântica, 22/12/2026) ficou só no PR #4, que não entrou |
 | 3.1 | 23/12/2026 | Fechamento da v0.1: macOS mínimo 15 e Windows mínimo 10; demonstração da v0.1 dispensada pelo dono e teste manual no Mac levado para a demonstração da v0.2 (D70) |
-| 3.2 | 23/12/2026 | Início da v0.2: textos novos de Acesso-01 e Acesso-02 aprovados pelo dono; primeiro uso com 5 passos até a v0.6; configurações em `settings.json` do núcleo (D71) |
+| 3.2 | 23/12/2026 | Início da v0.2: textos novos de Acesso-01 e Acesso-02 aprovados pelo dono; primeiro uso com 5 passos até a v0.6; configurações em `settings.json` do núcleo (D71); textos novos de Acesso-02, Acesso-04 e Acesso-05 e login em janela própria (D72), aprovados pelo dono |

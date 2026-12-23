@@ -1,9 +1,33 @@
-import { LoginTempScreen } from "../features/login/LoginTempScreen";
-
 /**
- * v0.1: only the provisional login screen (story 0.1-05), to prove the login
- * on the owner's Nextcloud. The definitive screens come in v0.2 (docs/09-plano.md).
+ * What the app shows at start (docs/03-arquitetura.md, "Abrir o app"): the
+ * first use until a notes folder is chosen; then the provisional list of
+ * v0.2 (story 0.2-05), which opens at once from the local copy, also without
+ * internet, and offers the login when it is not remembered.
  */
+import { useEffect, useState } from "react";
+import { commands, type Settings_Serialize } from "../ipc/bindings";
+import { FirstUse } from "../features/firstUse/FirstUse";
+import { ListTempScreen } from "../features/listTemp/ListTempScreen";
+
 export function App() {
-  return <LoginTempScreen />;
+  const [settings, setSettings] = useState<Settings_Serialize | null>(null);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      const loaded = await commands.settingsGet();
+      if (current) setSettings(loaded);
+    }
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [round]);
+
+  if (!settings) return null;
+  if (!settings.notesFolder || !settings.server) {
+    return <FirstUse initialServer={settings.server ?? ""} onDone={() => setRound((n) => n + 1)} />;
+  }
+  return <ListTempScreen server={settings.server} folder={settings.notesFolder} />;
 }
