@@ -142,9 +142,9 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
 
 **Por que agora.** Tudo o que vem depois lê e grava nessa pasta e na cópia local.
 
-- **0.2-01 Configurações locais.** Arquivo do `tauri-plugin-store` só com as chaves permitidas (Z1), com versão (`14-versoes.md`).
+- **0.2-01 Configurações locais.** Arquivo `settings.json` do núcleo só com as chaves permitidas (Z1, D71), com versão (`14-versoes.md`).
   Aceite: teste que recusa gravar qualquer chave fora da lista.
-- **0.2-02 Primeiro uso.** Boas-vindas, tipo de computador (D25, só o padrão de "Lembrar o login"), servidor, login, pasta das notas (`Acesso-01` a `Acesso-05`), com os erros de `07-ux.md`. A pasta pode estar vazia, ter notas de outro computador ou ser uma pasta do Obsidian.
+- **0.2-02 Primeiro uso.** Boas-vindas, tipo de computador (D25, só o padrão de "Lembrar o login"), servidor, login, pasta das notas (`Acesso-01` a `Acesso-05`), com os erros de `07-ux.md`. A pasta pode estar vazia, ter notas de outro computador ou ser uma pasta do Obsidian. O passo "Importar" fica para a v0.6: até lá, são 5 passos.
   Aceite: cada tela confere com a imagem; o aviso de pasta compartilhada aparece; "Continuar" só ativa com a escolha feita.
 - **0.2-03 Formato da pasta.** Ler e escrever notas no formato de `04-armazenamento-e-seguranca.md` (D69): nome do arquivo a partir do título, front matter com `id`, campos desconhecidos preservados, nota sem front matter aceita, arquivos desconhecidos intocados.
   Aceite: uma pasta de exemplo do Obsidian é lida sem mudar nenhum arquivo; o que o DoNote grava abre no Obsidian.

@@ -14,12 +14,13 @@ Se você precisar de uma tela ou de um estado que não está aqui, pare e pergun
 
 ### Acesso-01 Boas-vindas
 - **Quando:** primeira abertura do app neste computador, sem configuração salva.
-- **Conteúdo:** marca do DoNote; título "Suas notas, só no seu Nextcloud"; texto; três linhas com ícone (cadeado, nuvem, chave); botão "Começar".
+- **Conteúdo:** marca do DoNote; título "Suas notas, só suas"; texto "O DoNote guarda suas notas como arquivos Markdown numa pasta do seu Nextcloud, com uma cópia neste computador para funcionar sem internet."; três linhas com ícone Lucide: `cloud` "Um lugar só: a pasta que você escolher no seu Nextcloud", `file-text` "Arquivos comuns, que também abrem no Obsidian e no navegador", `wifi-off` "Funciona sem internet e envia as alterações quando a conexão volta"; botão "Começar". Textos aprovados pelo dono em 23/12/2026; a imagem ainda mostra os textos do cofre, que saíram com a D65.
 - **Teclado:** Enter aciona "Começar".
 
 ### Acesso-02 Este computador
 - **Quando:** passo 2.
 - **Conteúdo:** dois cartões de opção (`role="radiogroup"`). A tela mostra o estado depois de escolher "Computador do trabalho ou compartilhado"; ao abrir, nenhum vem marcado e "Continuar" fica desativado.
+- **Textos dos cartões** (aprovados pelo dono em 23/12/2026; a imagem ainda fala em trancar o cofre): "Meu computador": "Lembra o login do Nextcloud."; "Computador do trabalho ou compartilhado": "Pede o login do Nextcloud sempre que o app abre."
 - **Efeito:** grava o tipo de computador nas configurações e aplica os padrões de `07-ux.md`.
 - **Teclado:** ↑ ↓ trocam a opção; Enter continua.
 

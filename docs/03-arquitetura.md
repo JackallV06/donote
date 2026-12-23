@@ -37,6 +37,7 @@ O núcleo em Rust é dono dos dados: lê e grava a cópia local, fala com o Next
 | `sync` | Salvamento com debounce, envio do que está pendente, recebimento do que mudou no servidor, conflitos, estado da conexão |
 | `search` | Índice de texto completo em RAM, montado a partir da cópia local, e busca aproximada de títulos |
 | `reminders` | Agenda de lembretes, notificações do sistema, lembretes perdidos |
+| `settings` | Configurações locais deste computador (`settings.json`): só as chaves permitidas pela Z1, com versão e gravação atômica (D71) |
 | `security` | Área de transferência protegida, proteções do WebView (D68) |
 | `commands` | Superfície do IPC; nenhum outro módulo é exposto à webview |
 
