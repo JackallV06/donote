@@ -5,7 +5,7 @@ set -euo pipefail
 
 BASE="${NEXTCLOUD_URL:-http://127.0.0.1:8080}"
 USER_NAME="donote-test"
-PASSWORD="donote-test-only-password"
+PASSWORD="${DONOTE_TEST_PASSWORD:?set DONOTE_TEST_PASSWORD}"
 EXPECTED="35.0.4"
 
 status="$(curl -fsS "$BASE/status.php")"

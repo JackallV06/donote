@@ -76,6 +76,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Password of the test user, made up for this run
+        run: echo "DONOTE_TEST_PASSWORD=Dn-$(openssl rand -hex 16)" >> "$GITHUB_ENV"
       - name: Start the test Nextcloud (one command)
         run: docker compose -f tests/nextcloud/compose.yml up -d --wait --wait-timeout 600
       - uses: dtolnay/rust-toolchain@stable
