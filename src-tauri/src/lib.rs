@@ -6,6 +6,7 @@ mod auth;
 mod canary;
 mod commands;
 mod net;
+mod notes;
 mod security;
 mod settings;
 #[cfg(test)]

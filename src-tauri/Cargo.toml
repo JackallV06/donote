@@ -42,6 +42,9 @@ thiserror = "2"
 # WebDAV multistatus answers (docs/05). Pre-1.0: version pinned.
 quick-xml = "=0.42.0"
 percent-encoding = "2.3"
+# Notes folder format (docs/04, D69): note ids and front matter reading.
+uuid = { version = "1", features = ["v4"] }
+yaml-rust2 = "0.13"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt", "macros", "time", "test-util", "net", "io-util"] }

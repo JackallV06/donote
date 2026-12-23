@@ -8,3 +8,4 @@ src/styles/motion.css
 src/ipc/bindings.ts
 CHANGELOG.md
 CLAUDE.md
+tests/fixtures/
