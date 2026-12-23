@@ -15,6 +15,7 @@ pub const PROPFIND_BODY: &str = concat!(
     r#"<?xml version="1.0" encoding="utf-8"?>"#,
     r#"<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop>"#,
     "<d:resourcetype/><d:getetag/><d:getlastmodified/><d:getcontentlength/><oc:fileid/>",
+    "<oc:share-types/><oc:permissions/>",
     "</d:prop></d:propfind>"
 );
 
@@ -27,6 +28,9 @@ pub struct RawEntry {
     pub last_modified: Option<String>,
     pub content_length: Option<u64>,
     pub file_id: Option<String>,
+    /// Shared by the user (`oc:share-types`) or with the user (`S` in
+    /// `oc:permissions`): the notes folder warning of docs/07, step 5.
+    pub shared: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +42,7 @@ enum Prop {
     LastModified,
     ContentLength,
     FileId,
+    Permissions,
 }
 
 #[derive(Default)]
@@ -48,6 +53,7 @@ struct PropStat {
     last_modified: Option<String>,
     content_length: Option<u64>,
     file_id: Option<String>,
+    shared: bool,
 }
 
 pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
@@ -60,6 +66,7 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
     let mut in_href = false;
     let mut in_status = false;
     let mut in_resourcetype = false;
+    let mut in_share_types = false;
     let mut prop: Option<Prop> = None;
     let mut text = String::new();
 
@@ -98,6 +105,15 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
                         prop = Some(Prop::ContentLength)
                     }
                     (Some(OC), "fileid") if propstat.is_some() => prop = Some(Prop::FileId),
+                    (Some(OC), "permissions") if propstat.is_some() => {
+                        prop = Some(Prop::Permissions)
+                    }
+                    (Some(OC), "share-types") if propstat.is_some() => in_share_types = true,
+                    (Some(OC), "share-type") if in_share_types => {
+                        if let Some(p) = propstat.as_mut() {
+                            p.shared = true;
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -138,6 +154,8 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
                     in_status = false;
                 } else if ns.as_deref() == Some(DAV) && name == "resourcetype" {
                     in_resourcetype = false;
+                } else if ns.as_deref() == Some(OC) && name == "share-types" {
+                    in_share_types = false;
                 } else if let Some(current) = prop
                     && is_prop_end(ns.as_deref(), name, current)
                 {
@@ -150,6 +168,7 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
                                 p.content_length = Some(value.parse().map_err(|_| ParseError)?)
                             }
                             Prop::FileId => p.file_id = Some(value),
+                            Prop::Permissions => p.shared |= value.contains('S'),
                         }
                     }
                     prop = None;
@@ -162,6 +181,7 @@ pub fn parse_multistatus(body: &str) -> Result<Vec<RawEntry>, ParseError> {
                         r.last_modified = r.last_modified.take().or(p.last_modified);
                         r.content_length = r.content_length.or(p.content_length);
                         r.file_id = r.file_id.take().or(p.file_id);
+                        r.shared |= p.shared;
                     }
                 } else if ns.as_deref() == Some(DAV) && name == "response" {
                     let r = response.take().ok_or(ParseError)?;
@@ -189,6 +209,7 @@ fn is_prop_end(ns: Option<&str>, name: &str, prop: Prop) -> bool {
             | (Some(DAV), "getlastmodified", Prop::LastModified)
             | (Some(DAV), "getcontentlength", Prop::ContentLength)
             | (Some(OC), "fileid", Prop::FileId)
+            | (Some(OC), "permissions", Prop::Permissions)
     )
 }
 
@@ -281,6 +302,27 @@ mod tests {
         assert_eq!(parse_multistatus(no_href), Err(ParseError));
         let bad_length = r#"<d:multistatus xmlns:d="DAV:"><d:response><d:href>/a</d:href><d:propstat><d:prop><d:getcontentlength>x</d:getcontentlength></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>"#;
         assert_eq!(parse_multistatus(bad_length), Err(ParseError));
+    }
+
+    #[test]
+    fn reads_whether_a_folder_is_shared() {
+        let body = r#"<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+<d:response><d:href>/mine/</d:href><d:propstat><d:prop>
+ <d:resourcetype><d:collection/></d:resourcetype><oc:share-types/><oc:permissions>RGDNVCK</oc:permissions>
+</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+<d:response><d:href>/shared-by-me/</d:href><d:propstat><d:prop>
+ <d:resourcetype><d:collection/></d:resourcetype><oc:share-types><oc:share-type>0</oc:share-type></oc:share-types><oc:permissions>RGDNVCK</oc:permissions>
+</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+<d:response><d:href>/shared-with-me/</d:href><d:propstat><d:prop>
+ <d:resourcetype><d:collection/></d:resourcetype><oc:permissions>SRGDNVCK</oc:permissions>
+</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+</d:multistatus>"#;
+        let shared: Vec<bool> = parse_multistatus(body)
+            .unwrap()
+            .iter()
+            .map(|e| e.shared)
+            .collect();
+        assert_eq!(shared, [false, true, true]);
     }
 
     #[test]

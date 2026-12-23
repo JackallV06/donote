@@ -15,15 +15,43 @@ export const commands = {
 	clipboardCopyText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("clipboard_copy_text", { text }, options),
 	/**
 	 * Opens the Nextcloud login window and waits for the approval (docs/05).
-	 * Returns the session without the password.
+	 * Returns the session without the password. `remember` empty means the
+	 * setting of this computer. The server and the login name
+	 * go to the settings, so the next start finds the remembered login.
 	 */
-	loginStart: (server: string, remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo>("login_start", { server, remember }, options),
+	loginStart: (server: string, remember: boolean | null, options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo>("login_start", { server, remember }, options),
 	/** "Cancelar" while waiting for the approval. */
 	loginCancel: (options?: InvokeOptions) => __TAURI_INVOKE<void>("login_cancel", undefined, options),
+	/** "Abrir no navegador" while waiting for the approval (docs/07, step 4). */
+	loginOpenInBrowser: (options?: InvokeOptions) => __TAURI_INVOKE<null>("login_open_in_browser", undefined, options),
 	/** The current session, if any. */
 	loginInfo: (options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo | null>("login_info", undefined, options),
+	/**
+	 * At start: the session, restored from the keyring when this computer
+	 * remembers the login (docs/03, step 1).
+	 */
+	sessionRestore: (options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo | null>("session_restore", undefined, options),
 	/** "Sair da conta": revokes the app password on the server and forgets it. */
 	logout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", undefined, options),
+	/**
+	 * Acesso-03: checks that the address is a Nextcloud and returns it
+	 * normalized (`https://host`), as the app keeps it.
+	 */
+	serverCheck: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_check", { address }, options),
+	/** The settings of this computer (no secret is ever in them). */
+	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_get", undefined, options),
+	/**
+	 * Acesso-02: the kind of computer. "Lembrar o login" goes back to the
+	 * default of that kind (D25).
+	 */
+	settingsSetComputer: (computer: Computer, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_set_computer", { computer }, options),
+	/** Acesso-05: the folders inside `path` ("" is the root, "Arquivos"). */
+	foldersList: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FolderItem[]>("folders_list", { path }, options),
+	/**
+	 * Acesso-05 "Continuar": creates the folder when it is new ("Será
+	 * criada") and keeps it as the notes folder.
+	 */
+	notesFolderChoose: (path: string, create: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("notes_folder_choose", { path, create }, options),
 };
 
 /** Built-in Tauri events */
@@ -63,6 +91,26 @@ export const tauriEvents = {
 };
 
 /* Types */
+/**  Kind of computer chosen in the first use (D25). */
+export type Computer = 
+/**  "Meu computador". */
+"personal" | 
+/**  "Computador do trabalho ou compartilhado". */
+"shared";
+
+/**  Errors of the folder picker. They carry no path. */
+export type FolderError = { kind: "NotLoggedIn" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "Unauthorized" } | { kind: "InvalidName" } | { kind: "AlreadyExists" } | { kind: "Forbidden" } | { kind: "NotFound" } | { kind: "InsufficientStorage" } | { kind: "Settings" } | { kind: "Unexpected" };
+
+/**
+ *  A folder of the picker (Acesso-05). `path` is relative to the user's
+ *  files and is what the screen sends back.
+ */
+export type FolderItem = {
+	name: string,
+	path: string,
+	shared: boolean,
+};
+
 /**  Errors the screen can show. They carry no secret. */
 export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | { kind: "Unexpected" };
 
@@ -71,6 +119,52 @@ export type LoginInfo = {
 	server: string,
 	loginName: string,
 	remembered: boolean,
+};
+
+/**
+ *  Every allowed key (Z1). Adding a key here is a review point: it must not be
+ *  able to hold note text, a title, a tag or a notebook name.
+ */
+export type Settings = Settings_Serialize | Settings_Deserialize;
+
+export type SettingsError = 
+/**  Written by a newer DoNote: left untouched. */
+{ kind: "Newer" } | 
+/**  Not valid JSON, an unknown key or a wrong type. */
+{ kind: "Invalid" } | { kind: "Io" };
+
+/**
+ *  Every allowed key (Z1). Adding a key here is a review point: it must not be
+ *  able to hold note text, a title, a tag or a notebook name.
+ */
+export type Settings_Deserialize = {
+	v: number,
+	/**  Normalized server address (`https://host`, docs/07, step 3). */
+	server?: string | null,
+	/**  Login name used with the keyring entry (`auth::keychain`). */
+	loginName?: string | null,
+	/**  Notes folder, relative to the user's files in the Nextcloud. */
+	notesFolder?: string | null,
+	computer?: Computer | null,
+	/**  "Lembrar o login" (Config-27). Its default comes from `computer`. */
+	rememberLogin?: boolean | null,
+};
+
+/**
+ *  Every allowed key (Z1). Adding a key here is a review point: it must not be
+ *  able to hold note text, a title, a tag or a notebook name.
+ */
+export type Settings_Serialize = {
+	v: number,
+	/**  Normalized server address (`https://host`, docs/07, step 3). */
+	server: string | null,
+	/**  Login name used with the keyring entry (`auth::keychain`). */
+	loginName: string | null,
+	/**  Notes folder, relative to the user's files in the Nextcloud. */
+	notesFolder: string | null,
+	computer: Computer | null,
+	/**  "Lembrar o login" (Config-27). Its default comes from `computer`. */
+	rememberLogin: boolean | null,
 };
 
 /* Tauri Specta runtime */

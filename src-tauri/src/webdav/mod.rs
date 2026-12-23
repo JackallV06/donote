@@ -138,6 +138,8 @@ pub struct Entry {
     pub last_modified: Option<String>,
     pub size: Option<u64>,
     pub file_id: Option<String>,
+    /// Shared by or with the user (docs/07, step 5).
+    pub shared: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -247,6 +249,7 @@ impl Client {
                     last_modified: r.last_modified,
                     size: r.content_length,
                     file_id: r.file_id,
+                    shared: r.shared,
                 })
             })
             .collect()
@@ -298,6 +301,17 @@ impl Client {
             StatusCode::NO_CONTENT | StatusCode::OK => Ok(()),
             s => Err(from_status(s.as_u16())),
         }
+    }
+
+    /// Folders directly inside `path`, by name, without hidden ones
+    /// (Acesso-05).
+    pub async fn list_folders(&self, path: &DavPath) -> Result<Vec<Entry>, DavError> {
+        let mut entries = self.propfind(path, Depth::One).await?;
+        entries.retain(|e| {
+            e.is_collection && e.path != *path && !e.path.name().is_some_and(|n| n.starts_with('.'))
+        });
+        entries.sort_by_key(|e| e.path.name().map(str::to_lowercase));
+        Ok(entries)
     }
 
     pub async fn mkcol(&self, path: &DavPath) -> Result<(), DavError> {
