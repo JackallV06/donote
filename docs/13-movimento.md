@@ -183,7 +183,7 @@ Painel lateral, barra lateral e modo foco mudam a largura das colunas. A largura
 - Durante uma View Transition, cliques e teclas continuam indo para o documento (regra 1 da seção 5) [verificar no WebView2 e no WKWebView na v0.10].
 - Câmera lenta: em build de desenvolvimento, ⌘⌥⇧M (Ctrl+Alt+Shift+M) multiplica `--k` por 5. Não existe em release.
 - Sem biblioteca de animação (Motion, AutoAnimate, GSAP, Lottie). CSS e Web Animations API cobrem o catálogo (D43).
-- View Transitions de mesmo documento existem no Chromium (WebView2) e no WebKit a partir do Safari 18. No macOS, o WKWebView segue a versão do Safari instalada; em versões anteriores o app cai no caminho sem transição [verificar a versão mínima do macOS na v0.1 e registrar em `14-versoes.md`].
+- View Transitions de mesmo documento existem no Chromium (WebView2) e no WebKit a partir do Safari 18. No macOS, o WKWebView segue a versão do Safari instalada; em versões anteriores o app cai no caminho sem transição. O macOS mínimo do app é o 15, que já vem com o Safari 18 (`14-versoes.md`, seção 9).
 
 ## 9. Testes
 

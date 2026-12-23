@@ -63,6 +63,9 @@
     "active": true,
     "targets": ["nsis", "dmg", "app"],
     "category": "Productivity",
+    "macOS": {
+      "minimumSystemVersion": "15.0"
+    },
     "shortDescription": "Notas em Markdown no seu Nextcloud",
     "icon": [
       "icons/32x32.png",
