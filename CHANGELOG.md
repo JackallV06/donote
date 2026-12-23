@@ -4,6 +4,8 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 
 ## [Não publicado]
 
+## [0.1.0] - 2026-12-23
+
 ### Novidades
 - Esqueleto do app: a janela "DoNote" abre no Windows e no Mac.
 - Tela provisória para entrar no seu Nextcloud: a página de login do Nextcloud abre numa janela anônima do próprio app; "Sair da conta" cancela o acesso do DoNote no servidor. Se "Lembrar o login" estiver desligado, sair do app também cancela.
@@ -22,8 +24,9 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 
 ### Mudanças
 - A descrição do instalador deixou de dizer "notas criptografadas".
+- O app pede pelo menos o macOS 15 (Sequoia) no Mac e o Windows 10 no Windows.
 - Sem criptografia de ponta a ponta (decisão D65): as notas serão arquivos Markdown comuns numa pasta do seu Nextcloud, que também abre no Obsidian, com uma cópia em cada computador para funcionar sem internet (D66). Não haverá senha do cofre, chave de recuperação nem trancamento.
 
 ### Para o dono
 - Atualize os dois computadores antes de abrir o app: não.
-- Teste: ainda nada a testar; a demonstração vem no fim da v0.1.
+- Teste: nada a testar nesta versão. A demonstração da v0.1 foi dispensada; o teste no Mac fica para a demonstração da v0.2 (D70).

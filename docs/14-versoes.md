@@ -138,7 +138,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `tantivy` | | v0.4 |
 | Nextcloud mínimo | 35 (servidor do dono: 35.0.4) | 15/12/2026, informado pelo dono |
 | Windows mínimo | Windows 10 (o WebView2 não roda em versões anteriores) | v0.1 |
-| macOS mínimo | | v0.1 (View Transitions pedem o WebKit do Safari 18, `13-movimento.md`) |
+| macOS mínimo | macOS 15 (Sequoia): já vem com o Safari 18, que as View Transitions pedem; é o macOS das máquinas do CI e ainda recebe correções da Apple. O Mac do dono está no macOS 27 | v0.1 (`minimumSystemVersion` em `tauri.conf.json`) |
 
 ## 10. Versão das diretrizes
 
@@ -159,3 +159,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 1.6 | 16/12/2026 | Documentação anonimizada: o usuário passa a ser "o dono"; dados pessoais saem do repositório para `CLAUDE.local.md` (D62) |
 | 1.7 | 16/12/2026 | Sem proteção contra captura de tela: sai a regra Z13 e a opção "Esconder em capturas de tela" (D64, substitui a D17) |
 | 3.0 | 22/12/2026 | Sem criptografia de ponta a ponta (D65): notas em Markdown comum, legíveis no Obsidian e no Nextcloud; cópia local com sincronização nos dois sentidos (D66); redes que inspecionam HTTPS aceitas (D67); ficam as proteções que não atrapalham (D68); formato da pasta decidido (D69); textos novos da interface aprovados pelo dono. `04-cofre-e-seguranca.md` vira `04-armazenamento-e-seguranca.md`; `10-futuro-copia-offline.md` sai. Plano refeito a partir da v0.2. A 2.0 (chave pós-quântica, 22/12/2026) ficou só no PR #4, que não entrou |
+| 3.1 | 23/12/2026 | Fechamento da v0.1: macOS mínimo 15 e Windows mínimo 10; demonstração da v0.1 dispensada pelo dono e teste manual no Mac levado para a demonstração da v0.2 (D70) |

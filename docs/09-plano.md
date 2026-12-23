@@ -130,6 +130,8 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
 
 **Fora desta entrega.** Qualquer tela definitiva.
 
+**Situação.** Fechada em 23/12/2026 como versão 0.1.0. A demonstração foi dispensada pelo dono, e o teste manual no Mac passou para a demonstração da v0.2 (D70).
+
 **Demonstração.** O app abre nos dois computadores; o dono entra no Nextcloud dele pelo app; o Claude Code mostra o relatório das provas (o que passou, o que mudou nas diretrizes, o que precisa de decisão).
 
 **Pronto quando.** Canário passando nos dois sistemas; login no servidor real; todos os "[verificar na v0.1]" resolvidos; resultado das provas do editor e das redes registrado (a das redes já com a D67).

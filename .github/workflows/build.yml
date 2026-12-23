@@ -2,14 +2,14 @@
 # (Apple Silicon and Intel). Builds are never made locally for release
 # (docs/14-versoes.md, section 5, item 10).
 #
-# The installers go to a DRAFT release of this private repository, not to
+# The installers go to a DRAFT release of this repository, not to
 # Actions artifacts: release files do not count against the account's Actions
 # storage quota, which is shared with other projects.
 #
 # - Development build (by hand or in a PR that touches packaging): draft
 #   "dev-<commit>". Only the newest development draft is kept.
 # - Version tag vX.Y.Z: draft for that tag, published by hand after the
-#   demonstration is approved.
+#   demonstration is approved (or the owner waives it, as in D70).
 name: Build
 
 on:
