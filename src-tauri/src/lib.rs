@@ -9,6 +9,8 @@ mod net;
 mod notes;
 mod security;
 mod settings;
+mod store;
+mod sync;
 #[cfg(test)]
 mod test_support;
 mod webdav;
@@ -28,6 +30,10 @@ pub fn run() {
             security::harden_webviews(app)?;
             let dir = app.path().app_config_dir()?;
             app.manage(settings::SettingsState::open(dir));
+            // The local copy of the notes (docs/04, D66).
+            let notes_dir = app.path().app_data_dir()?.join("notas");
+            let copy = store::LocalCopy::open(notes_dir)?;
+            app.manage(commands::CopyState(tokio::sync::Mutex::new(copy)));
             #[cfg(feature = "canary")]
             canary::start(app.handle());
             Ok(())
