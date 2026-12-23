@@ -7,7 +7,8 @@
 # storage quota, which is shared with other projects.
 #
 # - Development build (by hand or in a PR that touches packaging): draft
-#   "dev-<commit>". Only the newest development draft is kept.
+#   "dev-<commit>". Development drafts older than 2 hours are removed; a
+#   younger one may belong to a build still running in parallel.
 # - Version tag vX.Y.Z: draft for that tag, published by hand after the
 #   demonstration is approved (or the owner waives it, as in D70).
 name: Build
@@ -57,8 +58,11 @@ jobs:
             tag="dev-${short}"
             title="Build de desenvolvimento ${version}+${short}"
             notes="Build de desenvolvimento do commit ${short}. Não é uma versão publicada."
-            # Keep only the newest development draft.
-            gh release list --json tagName,isDraft --jq '.[] | select(.isDraft and (.tagName | startswith("dev-"))) | .tagName' |
+            # Remove development drafts older than 2 hours. A younger one may
+            # belong to a build still running (two PRs at once), and deleting
+            # it would make that build's upload fail with "release not found".
+            cutoff=$(date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+            gh release list --json tagName,isDraft,createdAt --jq ".[] | select(.isDraft and (.tagName | startswith(\"dev-\")) and .createdAt < \"$cutoff\") | .tagName" |
               while read -r old; do
                 if [[ "$old" != "$tag" ]]; then gh release delete "$old" --yes; fi
               done
