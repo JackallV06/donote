@@ -17,6 +17,7 @@ pub const FLOW_LIFETIME: Duration = Duration::from_secs(20 * 60);
 
 /// What the app keeps after the user approves. The app password is a secret:
 /// zeroed when dropped, never logged, never sent to the webview.
+#[derive(Clone)]
 pub struct Credentials {
     pub server: ServerUrl,
     pub login_name: String,

@@ -20,6 +20,7 @@ Se você precisar de uma tela ou de um estado que não está aqui, pare e pergun
 ### Acesso-02 Este computador
 - **Quando:** passo 2.
 - **Conteúdo:** dois cartões de opção (`role="radiogroup"`). A tela mostra o estado depois de escolher "Computador do trabalho ou compartilhado"; ao abrir, nenhum vem marcado e "Continuar" fica desativado.
+- **Texto de apoio** (aprovado pelo dono em 23/12/2026): "A resposta define se o DoNote lembra o seu login neste computador. Você pode mudar depois em Configurações."
 - **Textos dos cartões** (aprovados pelo dono em 23/12/2026; a imagem ainda fala em trancar o cofre): "Meu computador": "Lembra o login do Nextcloud."; "Computador do trabalho ou compartilhado": "Pede o login do Nextcloud sempre que o app abre."
 - **Efeito:** grava o tipo de computador nas configurações e aplica os padrões de `07-ux.md`.
 - **Teclado:** ↑ ↓ trocam a opção; Enter continua.
@@ -31,13 +32,13 @@ Se você precisar de uma tela ou de um estado que não está aqui, pare e pergun
 
 ### Acesso-04 Entrar no Nextcloud
 - **Quando:** passo 4 e em todo login posterior (sem "Passo N de 6" fora do primeiro uso).
-- **Conteúdo:** área de 250 px com a página de login do Nextcloud carregada numa webview anônima (o desenho mostra um marcador no lugar dela); linha inferior com "Aguardando sua aprovação…", "Cancelar" e "Abrir no navegador".
+- **Conteúdo:** a página de login do Nextcloud abre numa janela anônima própria do DoNote (D72), não dentro do cartão. A área de 250 px do desenho fica com o ícone e o texto "A página de login do seu Nextcloud abriu numa janela do DoNote. Entre por lá e aprove o acesso." (aprovado pelo dono em 23/12/2026); a faixa de cima mostra o endereço da página. Linha inferior com "Aguardando sua aprovação…", "Cancelar" e "Abrir no navegador".
 - **Estados:** aguardando (tela); aprovado (avança sozinho); tempo esgotado (20 min) com "O tempo para entrar acabou." e "Tentar de novo"; cancelado (volta ao passo anterior).
 
 ### Acesso-05 Pasta das notas
 - **Quando:** passo 5.
 - **Conteúdo:** caminho ("Arquivos"), botão "Nova pasta", lista de pastas (`listbox`); a nova pasta aparece com a marca "Será criada"; aviso sobre pastas compartilhadas.
-- **Comportamento:** duplo clique entra na pasta e o caminho vira breadcrumb clicável; pasta compartilhada abre o diálogo de `07-ux.md`. A imagem ainda mostra o texto "cofre"; na construção, vale o texto de `07-ux.md`. A marca "Cofre do DoNote" das pastas existentes sai; se for preciso distinguir uma pasta que já tem notas, perguntar ao dono antes (regra 7).
+- **Comportamento:** duplo clique entra na pasta e o caminho vira breadcrumb clicável; pasta compartilhada abre o diálogo de `07-ux.md`. Título "Onde ficam as suas notas?" e texto "Escolha uma pasta do seu Nextcloud. O DoNote guarda as notas lá como arquivos Markdown; uma pasta do Obsidian também serve." (aprovados pelo dono em 23/12/2026; a imagem ainda fala em cofre). A marca "Cofre do DoNote" das pastas existentes sai; se for preciso distinguir uma pasta que já tem notas, perguntar ao dono antes (regra 7).
 
 ### Acesso-06 Senha do cofre
 Fora de uso desde a D65 (22/12/2026): não havia mais cofre. A imagem fica em `docs/telas/png/` só como histórico; não construir.

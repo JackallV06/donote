@@ -81,6 +81,8 @@ struct Session {
 pub struct AuthState {
     session: Mutex<Option<Session>>,
     cancel: Mutex<Option<Arc<watch::Sender<bool>>>>,
+    /// Login page of the flow in progress, for "Abrir no navegador".
+    login_url: Mutex<Option<url::Url>>,
 }
 
 impl AuthState {
@@ -91,6 +93,25 @@ impl AuthState {
             login_name: s.credentials.login_name.clone(),
             remembered: s.remember,
         })
+    }
+
+    /// The session's credentials, for the WebDAV client. Stays in the core.
+    pub fn credentials(&self) -> Option<Credentials> {
+        let session = self.session.lock().ok()?;
+        session.as_ref().map(|s| s.credentials.clone())
+    }
+
+    /// "Abrir no navegador" (docs/07, step 4): the same login page in the
+    /// system browser. Only while a login waits; the page is on the address
+    /// the user typed (D60).
+    pub fn open_login_in_browser(&self) -> Result<(), LoginError> {
+        let url = self
+            .login_url
+            .lock()
+            .ok()
+            .and_then(|u| u.clone())
+            .ok_or(LoginError::NotLoggedIn)?;
+        open_in_system_browser(&url).map_err(|_| LoginError::Unexpected)
     }
 
     pub fn cancel_login(&self) {
@@ -119,9 +140,12 @@ pub async fn login(
         }
         *cancel = Some(tx.clone());
     }
-    let result = run_login(app, &server, tx, rx).await;
+    let result = run_login(app, state, &server, tx, rx).await;
     if let Ok(mut cancel) = state.cancel.lock() {
         *cancel = None;
+    }
+    if let Ok(mut url) = state.login_url.lock() {
+        *url = None;
     }
     if let Some(window) = app.get_webview_window(LOGIN_WINDOW) {
         let _ = window.destroy();
@@ -144,6 +168,7 @@ pub async fn login(
 
 async fn run_login(
     app: &AppHandle,
+    state: &AuthState,
     server: &ServerUrl,
     cancel_tx: Arc<watch::Sender<bool>>,
     cancel: watch::Receiver<bool>,
@@ -151,6 +176,9 @@ async fn run_login(
     let client = net::client();
     login_flow::check_server(&client, server).await?;
     let flow = login_flow::start(&client, server).await?;
+    if let Ok(mut url) = state.login_url.lock() {
+        *url = Some(flow.login_url.clone());
+    }
     open_login_window(app, flow.login_url.clone(), cancel_tx)?;
     login_flow::wait_for_approval(
         || login_flow::poll(&client, server, &flow),
@@ -164,6 +192,25 @@ async fn run_login(
         WaitError::Cancelled => LoginError::Cancelled,
         WaitError::Net(e) => e.into(),
     })
+}
+
+/// Hands an https address to the system's default browser. No shell parses
+/// it: it goes as one argument.
+fn open_in_system_browser(url: &url::Url) -> std::io::Result<()> {
+    if url.scheme() != "https" {
+        return Err(std::io::Error::other("not https"));
+    }
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("rundll32.exe");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(url.as_str()).spawn().map(|_| ())
 }
 
 /// Z15: anonymous window of the app, hardened
@@ -215,6 +262,27 @@ fn allowed_in_login_window(url: &url::Url) -> bool {
         || (cfg!(feature = "integration")
             && url.scheme() == "http"
             && matches!(url.host_str(), Some("127.0.0.1" | "localhost")))
+}
+
+/// At start (docs/03, step 1): the login remembered on this computer, if the
+/// keyring has it. Nothing goes on the network; a revoked password shows up
+/// on the first request.
+pub fn restore(state: &AuthState, server: &str, login_name: &str) -> Option<LoginInfo> {
+    let server = ServerUrl::parse(server).ok()?;
+    let app_password = keychain::load(&server, login_name).ok()??;
+    let mut session = state.session.lock().ok()?;
+    if session.is_none() {
+        *session = Some(Session {
+            credentials: Credentials {
+                server,
+                login_name: login_name.to_string(),
+                app_password,
+            },
+            remember: true,
+        });
+    }
+    drop(session);
+    state.info()
 }
 
 /// "Sair da conta": revokes the app password and forgets it. If the server
