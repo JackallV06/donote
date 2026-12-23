@@ -25,6 +25,8 @@ pub fn run() {
         .manage(auth::AuthState::default())
         .setup(|app| {
             security::harden_webviews(app)?;
+            let dir = app.path().app_config_dir()?;
+            app.manage(settings::SettingsState::open(dir));
             #[cfg(feature = "canary")]
             canary::start(app.handle());
             Ok(())

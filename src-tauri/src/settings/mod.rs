@@ -6,9 +6,6 @@
 //! The file carries `"v"` (docs/14-versoes.md, section 1); a newer `v` than
 //! this build knows is refused, so an older app never overwrites it.
 
-// First user: the first-use screens of story 0.2-02.
-#![allow(dead_code)]
-
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -21,7 +18,7 @@ const FILE_NAME: &str = "settings.json";
 const TEMP_NAME: &str = "settings.json.tmp";
 
 /// Kind of computer chosen in the first use (D25).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum Computer {
     /// "Meu computador".
@@ -32,7 +29,7 @@ pub enum Computer {
 
 /// Every allowed key (Z1). Adding a key here is a review point: it must not be
 /// able to hold note text, a title, a tag or a notebook name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Settings {
     pub v: u32,
@@ -69,7 +66,8 @@ impl Settings {
     }
 }
 
-#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "kind")]
 pub enum SettingsError {
     /// Written by a newer DoNote: left untouched.
     #[error("settings file from a newer version")]
@@ -116,6 +114,43 @@ impl SettingsFile {
         let temp = self.dir.join(TEMP_NAME);
         write_synced(&temp, &json)?;
         fs::rename(&temp, self.path()).map_err(|_| SettingsError::Io)
+    }
+}
+
+/// The settings of this run: the file and what was last read or written.
+pub struct SettingsState {
+    file: SettingsFile,
+    current: std::sync::Mutex<Settings>,
+}
+
+impl SettingsState {
+    /// Reads the file once at start. A file this build cannot read is left
+    /// alone until the user saves something (then it is replaced), except a
+    /// newer one, which is never replaced.
+    pub fn open(dir: impl Into<PathBuf>) -> Self {
+        let file = SettingsFile::new(dir);
+        let current = file.load().unwrap_or_default();
+        Self {
+            file,
+            current: std::sync::Mutex::new(current),
+        }
+    }
+
+    pub fn get(&self) -> Settings {
+        self.current.lock().map(|s| s.clone()).unwrap_or_default()
+    }
+
+    /// Changes the settings and writes them; on a write error nothing changes.
+    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings, SettingsError> {
+        if self.file.load() == Err(SettingsError::Newer) {
+            return Err(SettingsError::Newer);
+        }
+        let mut current = self.current.lock().map_err(|_| SettingsError::Io)?;
+        let mut next = current.clone();
+        change(&mut next);
+        self.file.save(&next)?;
+        *current = next.clone();
+        Ok(next)
     }
 }
 
@@ -230,6 +265,36 @@ mod tests {
             Err(SettingsError::Invalid)
         );
         assert_eq!(parse(br#"{"v":"1"}"#), Err(SettingsError::Invalid));
+    }
+
+    #[test]
+    fn state_updates_memory_and_file_together() {
+        let dir = temp_dir("state");
+        let state = SettingsState::open(&dir);
+        assert_eq!(state.get(), Settings::default());
+        state
+            .update(|s| s.computer = Some(Computer::Personal))
+            .unwrap();
+        assert_eq!(state.get().computer, Some(Computer::Personal));
+        assert_eq!(
+            SettingsState::open(&dir).get().computer,
+            Some(Computer::Personal)
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn state_never_replaces_a_newer_file() {
+        let dir = temp_dir("state-newer");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(FILE_NAME), br#"{"v":9}"#).unwrap();
+        let state = SettingsState::open(&dir);
+        assert_eq!(
+            state.update(|s| s.computer = Some(Computer::Shared)),
+            Err(SettingsError::Newer)
+        );
+        assert_eq!(fs::read(dir.join(FILE_NAME)).unwrap(), br#"{"v":9}"#);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
