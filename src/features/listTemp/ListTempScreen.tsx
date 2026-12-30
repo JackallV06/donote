@@ -105,9 +105,15 @@ export function ListTempScreen({ server, folder }: { server: string; folder: str
       {phase.state === "failed" && (
         <p role="alert">
           {syncMessage(phase.error, server, folder)}{" "}
-          <button type="button" onClick={() => setRound((n) => n + 1)}>
-            {t("listTemp.tryAgain")}
-          </button>
+          {phase.error.kind === "Unauthorized" ? (
+            <button type="button" onClick={() => void login()}>
+              {t("listTemp.loginAgain")}
+            </button>
+          ) : (
+            <button type="button" onClick={() => setRound((n) => n + 1)}>
+              {t("listTemp.tryAgain")}
+            </button>
+          )}
         </p>
       )}
       {phase.state === "loggedOut" && (
