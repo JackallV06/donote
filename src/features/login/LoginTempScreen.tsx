@@ -46,7 +46,7 @@ export function LoginTempScreen() {
   async function logout() {
     setError(null);
     try {
-      await commands.logout();
+      await commands.logout(false);
       setInfo(null);
       setPhase("idle");
     } catch (e) {

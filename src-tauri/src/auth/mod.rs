@@ -39,6 +39,8 @@ pub enum LoginError {
     AlreadyRunning,
     NotLoggedIn,
     Keychain,
+    /// Signed out, but the local copy could not be erased.
+    Disk,
     Unexpected,
 }
 
@@ -307,6 +309,52 @@ pub async fn logout(state: &AuthState) -> Result<(), LoginError> {
     Ok(())
 }
 
+/// Where "Lembrar o login" keeps the password: the system's store in the app,
+/// a fake in the tests.
+trait CredentialStore {
+    fn store(&self, credentials: &Credentials) -> Result<(), keychain::KeychainError>;
+    fn delete(&self, server: &ServerUrl, login_name: &str) -> Result<(), keychain::KeychainError>;
+}
+
+struct SystemStore;
+
+impl CredentialStore for SystemStore {
+    fn store(&self, credentials: &Credentials) -> Result<(), keychain::KeychainError> {
+        keychain::store(credentials)
+    }
+    fn delete(&self, server: &ServerUrl, login_name: &str) -> Result<(), keychain::KeychainError> {
+        keychain::delete(server, login_name)
+    }
+}
+
+/// "Lembrar o login" changed while the app is open (Config-27): applies at
+/// once to the current session. On, the password goes to the system's store;
+/// off, it leaves the store, and quitting revokes it (`on_exit`). Without a
+/// session there is no password to move. On an error nothing changes.
+pub fn set_remember(state: &AuthState, remember: bool) -> Result<(), LoginError> {
+    set_remember_in(&SystemStore, state, remember)
+}
+
+fn set_remember_in(
+    store: &impl CredentialStore,
+    state: &AuthState,
+    remember: bool,
+) -> Result<(), LoginError> {
+    let mut slot = state.session.lock().map_err(|_| LoginError::Unexpected)?;
+    let Some(session) = slot.as_mut().filter(|s| s.remember != remember) else {
+        return Ok(());
+    };
+    let c = &session.credentials;
+    if remember {
+        store.store(c)
+    } else {
+        store.delete(&c.server, &c.login_name)
+    }
+    .map_err(|_| LoginError::Keychain)?;
+    session.remember = remember;
+    Ok(())
+}
+
 /// Quitting the app without "remember": revoke, waiting a few seconds at
 /// most. If it fails, the password stays valid on the server until the user
 /// removes it there (docs/05); the app does not keep it to try later.
@@ -349,6 +397,82 @@ mod tests {
         assert!(args.contains("msSmartScreenProtection"));
         assert!(args.contains("--disable-crash-reporter"));
         assert!(args.contains("--disable-background-networking"));
+    }
+
+    fn session(remember: bool) -> AuthState {
+        let state = AuthState::default();
+        *state.session.lock().unwrap() = Some(Session {
+            credentials: Credentials {
+                server: ServerUrl::parse("nuvem.exemplo.com.br").unwrap(),
+                login_name: "usuario".into(),
+                app_password: secrecy::SecretString::from("segredo"),
+            },
+            remember,
+        });
+        state
+    }
+
+    /// A credential store in memory; `broken` refuses every change.
+    #[derive(Default)]
+    struct FakeStore {
+        kept: std::cell::Cell<bool>,
+        broken: bool,
+    }
+
+    impl CredentialStore for FakeStore {
+        fn store(&self, _: &Credentials) -> Result<(), keychain::KeychainError> {
+            if self.broken {
+                return Err(keychain::KeychainError);
+            }
+            self.kept.set(true);
+            Ok(())
+        }
+        fn delete(&self, _: &ServerUrl, _: &str) -> Result<(), keychain::KeychainError> {
+            if self.broken {
+                return Err(keychain::KeychainError);
+            }
+            self.kept.set(false);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn remember_on_keeps_the_password_and_off_removes_it() {
+        let state = session(false);
+        let store = FakeStore::default();
+        set_remember_in(&store, &state, true).unwrap();
+        assert!(store.kept.get());
+        assert!(state.info().unwrap().remembered);
+        // Off: gone from the store; the session goes on, and quitting now
+        // revokes it (`on_exit` skips only remembered sessions).
+        set_remember_in(&store, &state, false).unwrap();
+        assert!(!store.kept.get());
+        assert!(!state.info().unwrap().remembered);
+    }
+
+    #[test]
+    fn remember_stays_as_it_was_when_the_store_refuses() {
+        let store = FakeStore {
+            broken: true,
+            ..Default::default()
+        };
+        for before in [true, false] {
+            let state = session(before);
+            assert_eq!(
+                set_remember_in(&store, &state, !before),
+                Err(LoginError::Keychain)
+            );
+            assert_eq!(state.info().unwrap().remembered, before);
+        }
+    }
+
+    #[test]
+    fn remember_without_a_session_touches_no_password() {
+        let store = FakeStore {
+            broken: true,
+            ..Default::default()
+        };
+        assert_eq!(set_remember_in(&store, &AuthState::default(), true), Ok(()));
     }
 
     #[test]

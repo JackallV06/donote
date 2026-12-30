@@ -203,6 +203,28 @@ impl LocalCopy {
         Ok(())
     }
 
+    /// Erases everything in the local copy ("Sair da conta" with the notes of
+    /// this computer, docs/04). The Nextcloud is not touched. The copy stays
+    /// usable, empty.
+    pub fn erase(&self) -> io::Result<()> {
+        // The state goes first: if this stops halfway, the next download does
+        // not take erased notes for notes already here.
+        match fs::remove_dir_all(self.root.join(STATE_DIR)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+            _ => {}
+        }
+        for entry in fs::read_dir(&self.root)? {
+            let entry = entry?;
+            // `file_type` does not follow links, so nothing outside goes.
+            if entry.file_type()?.is_dir() {
+                fs::remove_dir_all(entry.path())?;
+            } else {
+                fs::remove_file(entry.path())?;
+            }
+        }
+        Ok(())
+    }
+
     /// Notebooks and notes of the copy, with the names of the Nextcloud,
     /// read from disk only (no network): what the app shows at once.
     pub fn list(&self) -> Listing {
@@ -303,6 +325,28 @@ mod tests {
         copy.remove("Projetos/Casa/Reforma.md").unwrap();
         assert!(!root.join("Projetos").exists(), "empty notebooks go too");
         copy.remove("Projetos/Casa/Reforma.md").unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn erasing_leaves_no_note_and_the_copy_still_works() {
+        let root = temp_root("erase");
+        let copy = LocalCopy::open(&root).unwrap();
+        copy.write("Projetos/Casa/Reforma.md", b"pintar").unwrap();
+        // A note the state does not know (e.g. after a broken state) goes too.
+        copy.write("solta.md", b"texto").unwrap();
+        let state = State {
+            source: Some("servidor/ana/Notas".into()),
+            ..State::default()
+        };
+        copy.save_state(&state).unwrap();
+        copy.erase().unwrap();
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        assert_eq!(copy.state(), State::default());
+        assert_eq!(copy.list(), Listing::default());
+        copy.erase().unwrap();
+        copy.write("Notas/nova.md", b"x").unwrap();
+        assert!(copy.exists("Notas/nova.md"));
         fs::remove_dir_all(root).unwrap();
     }
 
