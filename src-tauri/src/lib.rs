@@ -17,6 +17,9 @@ mod webdav;
 
 use tauri::Manager;
 
+/// Label of the window in `tauri.conf.json`.
+const MAIN_WINDOW: &str = "main";
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     security::harden_process();
@@ -37,6 +40,16 @@ pub fn run() {
             #[cfg(feature = "canary")]
             canary::start(app.handle());
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // The settings and login windows never outlive the main one.
+            if window.label() == MAIN_WINDOW && matches!(event, tauri::WindowEvent::Destroyed) {
+                for (label, other) in window.app_handle().webview_windows() {
+                    if label != MAIN_WINDOW {
+                        let _ = other.destroy();
+                    }
+                }
+            }
         });
 
     // The canary build adds its test commands to the shipped ones.

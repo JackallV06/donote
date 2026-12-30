@@ -10,10 +10,14 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - Cópia local das notas neste computador: o app abre na hora, mesmo sem internet, e baixa do Nextcloud só o que mudou, mostrando "Baixando N de M notas…".
 - Tela provisória com os cadernos e as notas da pasta, só para leitura, até a tela principal da v0.3.
 - Se o Nextcloud deixar de aceitar o acesso deste computador, a tela mostra o botão "Entrar de novo".
+- Configurações (Ctrl+, no Windows, ⌘, no Mac, ou o botão na lista): conta, troca da pasta das notas, tipo de computador, "Lembrar o login" e "Sair da conta". Cada mudança vale na hora.
+- Se a pasta das notas sumir do Nextcloud, o app oferece "Escolher outra pasta".
 
 ### Segurança
 - As configurações deste computador ficam num arquivo que aceita só servidor, usuário, pasta das notas, tipo de computador e "Lembrar o login" (D71).
 - O app avisa antes de usar uma pasta compartilhada com outras pessoas.
+- "Sair da conta" cancela o acesso no Nextcloud e pode apagar também as notas guardadas neste computador (a caixa vem desmarcada). As notas do Nextcloud não mudam.
+- Desligar "Lembrar o login" tira a senha de aplicativo do computador na hora.
 
 ## [0.1.0] - 2026-12-23
 

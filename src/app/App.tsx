@@ -5,6 +5,7 @@
  * internet, and offers the login when it is not remembered.
  */
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { commands, type Settings_Serialize } from "../ipc/bindings";
 import { FirstUse } from "../features/firstUse/FirstUse";
 import { ListTempScreen } from "../features/listTemp/ListTempScreen";
@@ -25,9 +26,22 @@ export function App() {
     };
   }, [round]);
 
+  // Signing out or changing the folder in the settings window (Config-27).
+  useEffect(() => {
+    const stop = listen("account-changed", () => setRound((n) => n + 1));
+    return () => void stop.then((unlisten) => unlisten());
+  }, []);
+
   if (!settings) return null;
   if (!settings.notesFolder || !settings.server) {
     return <FirstUse initialServer={settings.server ?? ""} onDone={() => setRound((n) => n + 1)} />;
   }
-  return <ListTempScreen server={settings.server} folder={settings.notesFolder} />;
+  return (
+    <ListTempScreen
+      key={round}
+      server={settings.server}
+      folder={settings.notesFolder}
+      onFolderChanged={() => setRound((n) => n + 1)}
+    />
+  );
 }

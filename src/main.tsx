@@ -1,9 +1,11 @@
 import "./app/freezePrototype";
 import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { App } from "./app/App";
 import { installBrowserGuards } from "./app/browserGuards";
 import { installProtectedClipboard } from "./app/protectedClipboard";
+import { SettingsWindow } from "./features/settings/SettingsWindow";
 import { commands } from "./ipc/bindings";
 import "./styles/global.css";
 
@@ -24,6 +26,9 @@ function show(node: ReactNode) {
 // normal build this branch and its module are removed at build time.
 if (import.meta.env.VITE_DONOTE_CANARY === "1") {
   void import("./features/canary/CanaryScreen").then(({ CanaryScreen }) => show(<CanaryScreen />));
+} else if (getCurrentWindow().label === "settings") {
+  // The settings window (docs/06, section 9) loads the same page.
+  show(<SettingsWindow onClose={() => void commands.settingsClose()} />);
 } else {
   show(<App />);
 }

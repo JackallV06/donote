@@ -31,7 +31,7 @@ describe("provisional list (0.2-05)", () => {
       if (cmd === "notes_download") return { downloaded: 1, removed: 0 };
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
     expect(await screen.findByText("Ideias para o DoNote")).toBeTruthy();
     expect(screen.getByText("Bem-vindo")).toBeTruthy();
     expect(await screen.findByText("Reforma")).toBeTruthy();
@@ -45,7 +45,7 @@ describe("provisional list (0.2-05)", () => {
       if (cmd === "notes_download") throw { kind: "NoConnection" };
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
     expect(
       await screen.findByText(
         "Não foi possível conectar a “nuvem.exemplo.com.br”. Confira sua internet e o endereço.",
@@ -63,7 +63,7 @@ describe("provisional list (0.2-05)", () => {
       if (cmd === "session_restore") return null;
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
     expect(await screen.findByText("Ideias para o DoNote")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Entre no Nextcloud" })).toBeTruthy();
     expect(calls).not.toContain("notes_download");
@@ -84,7 +84,7 @@ describe("provisional list (0.2-05)", () => {
       }
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
     const again = await screen.findByRole("button", { name: "Entrar de novo" });
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
     fireEvent.click(again);
@@ -101,8 +101,41 @@ describe("provisional list (0.2-05)", () => {
       if (cmd === "notes_download") return { downloaded: 0, removed: 0 };
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
     expect(await screen.findByText("Sua pasta de notas está pronta.")).toBeTruthy();
+  });
+
+  it("opens the settings by the button and by Ctrl+, or ⌘,", async () => {
+    let opened = 0;
+    mockIPC((cmd) => {
+      if (cmd === "notes_list") return BEFORE;
+      if (cmd === "session_restore") return null;
+      if (cmd === "settings_open") return (opened += 1);
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Configurações" }));
+    fireEvent.keyDown(window, { code: "Comma", ctrlKey: true });
+    fireEvent.keyDown(window, { code: "Comma", metaKey: true });
+    fireEvent.keyDown(window, { code: "Comma" });
+    expect(opened).toBe(3);
+  });
+
+  it("when the folder is gone, offers another one", async () => {
+    let changed = 0;
+    mockIPC((cmd) => {
+      if (cmd === "notes_list") return BEFORE;
+      if (cmd === "session_restore") return SESSION;
+      if (cmd === "notes_download") throw { kind: "FolderNotFound" };
+      if (cmd === "folders_list") return [{ name: "Notas", path: "Notas", shared: false }];
+      if (cmd === "notes_folder_choose") return null;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => changed++} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Escolher outra pasta" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Notas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await waitFor(() => expect(changed).toBe(1));
   });
 
   it("names the folder and the server when the folder is gone", () => {
