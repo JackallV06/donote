@@ -9,6 +9,7 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - Com "Lembrar o login", o app reabre já conectado.
 - Cópia local das notas neste computador: o app abre na hora, mesmo sem internet, e baixa do Nextcloud só o que mudou, mostrando "Baixando N de M notas…".
 - Tela provisória com os cadernos e as notas da pasta, só para leitura, até a tela principal da v0.3.
+- Se o Nextcloud deixar de aceitar o acesso deste computador, a tela mostra o botão "Entrar de novo".
 
 ### Segurança
 - As configurações deste computador ficam num arquivo que aceita só servidor, usuário, pasta das notas, tipo de computador e "Lembrar o login" (D71).

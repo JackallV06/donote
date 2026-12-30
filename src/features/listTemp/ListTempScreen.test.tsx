@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { ListTempScreen, syncMessage } from "./ListTempScreen";
 
@@ -67,6 +67,31 @@ describe("provisional list (0.2-05)", () => {
     expect(await screen.findByText("Ideias para o DoNote")).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Entre no Nextcloud" })).toBeTruthy();
     expect(calls).not.toContain("notes_download");
+  });
+
+  it("when the access was revoked, offers to log in again and then downloads", async () => {
+    let accepted = false;
+    mockIPC((cmd) => {
+      if (cmd === "notes_list") return BEFORE;
+      if (cmd === "session_restore") return SESSION;
+      if (cmd === "notes_download") {
+        if (!accepted) throw { kind: "Unauthorized" };
+        return { downloaded: 0, removed: 0 };
+      }
+      if (cmd === "login_start") {
+        accepted = true;
+        return SESSION;
+      }
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<ListTempScreen server={SERVER} folder="DoNote" />);
+    const again = await screen.findByRole("button", { name: "Entrar de novo" });
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    fireEvent.click(again);
+    await waitFor(() => {
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+    expect(accepted).toBe(true);
   });
 
   it("an empty folder says it is ready", async () => {

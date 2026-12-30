@@ -72,6 +72,7 @@
   "listTemp.empty": "Sua pasta de notas está pronta.",
   "listTemp.login": "Entre no Nextcloud",
   "listTemp.tryAgain": "Tentar de novo",
+  "listTemp.loginAgain": "Entrar de novo",
   "listTemp.error.folderNotFound": "A pasta {folder} não existe mais em {server}. Ela pode ter sido renomeada ou apagada. Suas notas continuam neste computador.",
   "listTemp.error.revoked": "O Nextcloud não aceita mais o acesso deste computador. Entre de novo; suas alterações não enviadas continuam guardadas.",
   "listTemp.error.invalidCertificate": "O certificado do seu Nextcloud não é válido (pode ter vencido). O DoNote não envia nada até isso ser corrigido; suas alterações ficam guardadas neste computador."
