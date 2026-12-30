@@ -67,6 +67,47 @@ pub fn settings_set_computer(
     })
 }
 
+/// Changes the settings and, when that changes "Lembrar o login", moves the
+/// password of the current session in or out of the system's store. Both
+/// happen or neither does.
+fn apply_settings(
+    auth: &AuthState,
+    settings: &SettingsState,
+    change: impl FnOnce(&mut Settings),
+) -> Result<Settings, LoginError> {
+    let before = auth.info().map(|i| i.remembered);
+    let mut next = settings.get();
+    change(&mut next);
+    auth::set_remember(auth, next.remembers_login())?;
+    settings.update(|s| *s = next).map_err(|_| {
+        if let Some(before) = before {
+            let _ = auth::set_remember(auth, before);
+        }
+        LoginError::Unexpected
+    })
+}
+
+/// Config-27 "Lembrar o login neste computador", applied at once (D31).
+#[tauri::command]
+pub fn settings_set_remember_login(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    remember: bool,
+) -> Result<Settings, LoginError> {
+    apply_settings(&auth, &settings, |s| s.remember_login = Some(remember))
+}
+
+/// Config-27 "Tipo de computador": sets the default of "Lembrar o login" and
+/// keeps a choice the user already made (unlike the first use, Acesso-02).
+#[tauri::command]
+pub fn settings_change_computer(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    computer: Computer,
+) -> Result<Settings, LoginError> {
+    apply_settings(&auth, &settings, |s| s.computer = Some(computer))
+}
+
 /// A folder of the picker (Acesso-05). `path` is relative to the user's
 /// files and is what the screen sends back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
@@ -196,9 +237,21 @@ pub fn login_info(state: State<'_, AuthState>) -> Option<LoginInfo> {
 }
 
 /// "Sair da conta": revokes the app password on the server and forgets it.
+/// `erase_local_copy` is the user's answer about the notes kept on this
+/// computer (docs/04); they go only after the access is revoked.
 #[tauri::command]
-pub async fn logout(state: State<'_, AuthState>) -> Result<(), LoginError> {
-    auth::logout(&state).await
+pub async fn logout(
+    state: State<'_, AuthState>,
+    copy: State<'_, CopyState>,
+    erase_local_copy: bool,
+) -> Result<(), LoginError> {
+    auth::logout(&state).await?;
+    if erase_local_copy {
+        // A download still running fails now that the access is revoked, and
+        // lets go of the copy.
+        copy.0.lock().await.erase().map_err(|_| LoginError::Disk)?;
+    }
+    Ok(())
 }
 
 /// Copies text from the app with the protection markers (rule Z9).
@@ -299,6 +352,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         server_check,
         settings_get,
         settings_set_computer,
+        settings_change_computer,
+        settings_set_remember_login,
         folders_list,
         notes_folder_choose,
         notes_list,
@@ -309,6 +364,27 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn settings_in(name: &str) -> (std::path::PathBuf, SettingsState) {
+        let dir =
+            std::env::temp_dir().join(format!("donote-commands-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        (dir.clone(), SettingsState::open(dir))
+    }
+
+    #[test]
+    fn computer_kind_keeps_the_choice_the_user_made() {
+        let (dir, settings) = settings_in("computer");
+        let auth = AuthState::default();
+        let set = |c| apply_settings(&auth, &settings, |s| s.computer = Some(c)).unwrap();
+        // Never adjusted: follows the default of the kind (D25).
+        assert!(set(Computer::Personal).remembers_login());
+        assert!(!set(Computer::Shared).remembers_login());
+        // Adjusted: stays.
+        apply_settings(&auth, &settings, |s| s.remember_login = Some(true)).unwrap();
+        assert!(set(Computer::Shared).remembers_login());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// Regenerates the frontend bindings. CI fails if the committed file
     /// differs from the generated one.

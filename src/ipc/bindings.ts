@@ -31,8 +31,12 @@ export const commands = {
 	 * remembers the login (docs/03, step 1).
 	 */
 	sessionRestore: (options?: InvokeOptions) => __TAURI_INVOKE<LoginInfo | null>("session_restore", undefined, options),
-	/** "Sair da conta": revokes the app password on the server and forgets it. */
-	logout: (options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", undefined, options),
+	/**
+	 * "Sair da conta": revokes the app password on the server and forgets it.
+	 * `erase_local_copy` is the user's answer about the notes kept on this
+	 * computer (docs/04); they go only after the access is revoked.
+	 */
+	logout: (eraseLocalCopy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", { eraseLocalCopy }, options),
 	/**
 	 * Acesso-03: checks that the address is a Nextcloud and returns it
 	 * normalized (`https://host`), as the app keeps it.
@@ -45,6 +49,13 @@ export const commands = {
 	 * default of that kind (D25).
 	 */
 	settingsSetComputer: (computer: Computer, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_set_computer", { computer }, options),
+	/**
+	 * Config-27 "Tipo de computador": sets the default of "Lembrar o login" and
+	 * keeps a choice the user already made (unlike the first use, Acesso-02).
+	 */
+	settingsChangeComputer: (computer: Computer, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_change_computer", { computer }, options),
+	/** Config-27 "Lembrar o login neste computador", applied at once (D31). */
+	settingsSetRememberLogin: (remember: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_set_remember_login", { remember }, options),
 	/** Acesso-05: the folders inside `path` ("" is the root, "Arquivos"). */
 	foldersList: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FolderItem[]>("folders_list", { path }, options),
 	/**
@@ -141,7 +152,9 @@ export type Listing = {
 };
 
 /**  Errors the screen can show. They carry no secret. */
-export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | { kind: "Unexpected" };
+export type LoginError = { kind: "EmptyAddress" } | { kind: "InvalidAddress" } | { kind: "NotHttps" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "NotNextcloud" } | { kind: "TimedOut" } | { kind: "Cancelled" } | { kind: "AlreadyRunning" } | { kind: "NotLoggedIn" } | { kind: "Keychain" } | 
+/**  Signed out, but the local copy could not be erased. */
+{ kind: "Disk" } | { kind: "Unexpected" };
 
 /**  What the screen may know about the session: no password. */
 export type LoginInfo = {
