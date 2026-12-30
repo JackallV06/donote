@@ -15,6 +15,7 @@ import {
   type SyncError,
 } from "../../ipc/bindings";
 import { t, type MessageKey } from "../../i18n";
+import { FolderStep } from "../firstUse/steps/FolderStep";
 
 const HTTPS = "https://";
 
@@ -36,10 +37,36 @@ type Phase =
   | { state: "failed"; error: SyncError }
   | { state: "loggedOut" };
 
-export function ListTempScreen({ server, folder }: { server: string; folder: string }) {
+/** ⌘, / Ctrl+, (docs/07-ux.md), by the physical key (D45). */
+function isSettingsShortcut(event: KeyboardEvent): boolean {
+  return (
+    event.code === "Comma" && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey
+  );
+}
+
+export function ListTempScreen({
+  server,
+  folder,
+  onFolderChanged,
+}: {
+  server: string;
+  folder: string;
+  onFolderChanged: () => void;
+}) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [phase, setPhase] = useState<Phase>({ state: "idle" });
   const [round, setRound] = useState(0);
+  const [choosingFolder, setChoosingFolder] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isSettingsShortcut(event)) return;
+      event.preventDefault();
+      void commands.settingsOpen();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -84,6 +111,19 @@ export function ListTempScreen({ server, folder }: { server: string; folder: str
     }
   }
 
+  if (choosingFolder) {
+    return (
+      <div className="ob">
+        <FolderStep
+          server={server}
+          setServer={() => undefined}
+          back={() => setChoosingFolder(false)}
+          next={onFolderChanged}
+        />
+      </div>
+    );
+  }
+
   const byNotebook = new Map<string, string[]>();
   listing?.notes.forEach((note) => {
     byNotebook.set(note.notebook, [...(byNotebook.get(note.notebook) ?? []), note.title]);
@@ -94,6 +134,11 @@ export function ListTempScreen({ server, folder }: { server: string; folder: str
   return (
     <main className="list-temp">
       <h1>{t("listTemp.title")}</h1>
+      <p>
+        <button type="button" onClick={() => void commands.settingsOpen()}>
+          {t("listTemp.settings")}
+        </button>
+      </p>
       {phase.state === "downloading" && phase.progress && phase.progress.total > 0 && (
         <p role="status">
           {t("listTemp.downloading", {
@@ -108,6 +153,10 @@ export function ListTempScreen({ server, folder }: { server: string; folder: str
           {phase.error.kind === "Unauthorized" ? (
             <button type="button" onClick={() => void login()}>
               {t("listTemp.loginAgain")}
+            </button>
+          ) : phase.error.kind === "FolderNotFound" ? (
+            <button type="button" onClick={() => setChoosingFolder(true)}>
+              {t("listTemp.chooseFolder")}
             </button>
           ) : (
             <button type="button" onClick={() => setRound((n) => n + 1)}>

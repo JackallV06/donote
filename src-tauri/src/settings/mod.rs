@@ -64,6 +64,14 @@ impl Settings {
         self.remember_login
             .unwrap_or(self.computer == Some(Computer::Personal))
     }
+
+    /// Back to the first use: no server, user or notes folder. What belongs
+    /// to the computer and not to the account stays.
+    pub fn forget_account(&mut self) {
+        self.server = None;
+        self.login_name = None;
+        self.notes_folder = None;
+    }
 }
 
 #[derive(Debug, Clone, Copy, thiserror::Error, PartialEq, Eq, Serialize, specta::Type)]
@@ -295,6 +303,20 @@ mod tests {
         );
         assert_eq!(fs::read(dir.join(FILE_NAME)).unwrap(), br#"{"v":9}"#);
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn forgetting_the_account_keeps_what_is_of_the_computer() {
+        let mut s = full();
+        s.forget_account();
+        assert_eq!(
+            s,
+            Settings {
+                computer: Some(Computer::Shared),
+                remember_login: Some(true),
+                ..Settings::default()
+            }
+        );
     }
 
     #[test]

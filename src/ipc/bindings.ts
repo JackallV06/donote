@@ -34,7 +34,9 @@ export const commands = {
 	/**
 	 * "Sair da conta": revokes the app password on the server and forgets it.
 	 * `erase_local_copy` is the user's answer about the notes kept on this
-	 * computer (docs/04); they go only after the access is revoked.
+	 * computer (docs/04); they go only after the access is revoked, and then the
+	 * app is back at the first use (D74). Without a session (login not
+	 * remembered) there is nothing to revoke, and the answer still counts.
 	 */
 	logout: (eraseLocalCopy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("logout", { eraseLocalCopy }, options),
 	/**
@@ -44,6 +46,13 @@ export const commands = {
 	serverCheck: (address: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("server_check", { address }, options),
 	/** The settings of this computer (no secret is ever in them). */
 	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("settings_get", undefined, options),
+	/**
+	 * Opens the settings window (docs/06, section 9), or brings it to the front.
+	 * Async: on Windows, creating a window in a blocking command deadlocks.
+	 */
+	settingsOpen: (options?: InvokeOptions) => __TAURI_INVOKE<null>("settings_open", undefined, options),
+	/** Closes the settings window (after signing out). */
+	settingsClose: (options?: InvokeOptions) => __TAURI_INVOKE<void>("settings_close", undefined, options),
 	/**
 	 * Acesso-02: the kind of computer. "Lembrar o login" goes back to the
 	 * default of that kind (D25).
@@ -60,7 +69,8 @@ export const commands = {
 	foldersList: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<FolderItem[]>("folders_list", { path }, options),
 	/**
 	 * Acesso-05 "Continuar": creates the folder when it is new ("Será
-	 * criada") and keeps it as the notes folder.
+	 * criada") and keeps it as the notes folder. From the settings window
+	 * ("Trocar pasta…"), the main window is told.
 	 */
 	notesFolderChoose: (path: string, create: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Settings_Serialize>("notes_folder_choose", { path, create }, options),
 	/**

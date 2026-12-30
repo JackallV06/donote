@@ -1,0 +1,214 @@
+/* Settings window (docs/06-ui.md, section 9; measures from
+   docs/telas/html/Config-27-Conta.html). Buttons, dialog and folder picker
+   come from firstUse.css; motion from motion.css. */
+
+.settings {
+  min-height: 100%;
+  display: flex;
+  align-items: stretch;
+  line-height: 1.45;
+  background: var(--bg-list);
+}
+
+.settings > nav {
+  width: 200px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.settings > main {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 28px;
+}
+
+.settings .obc {
+  margin-top: 0;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nav:hover {
+  background: var(--hover);
+}
+
+.nav.on {
+  background: var(--selected);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.gt {
+  margin: 0 0 8px 2px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.grp {
+  margin-bottom: 22px;
+  padding: 2px 18px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.set {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.set:last-child {
+  border-bottom: 0;
+}
+
+.set .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.set .b {
+  font-weight: 600;
+}
+
+.set .help {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.set .ob-note {
+  margin-top: 0;
+}
+
+.connected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.btn.dgo {
+  color: var(--danger);
+  box-shadow: inset 0 0 0 1px var(--danger-border);
+}
+
+.btn.dng {
+  background: var(--danger);
+  color: var(--bg-editor);
+}
+
+.seg {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.seg button {
+  position: relative;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.seg button[aria-checked="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The track is 20 px high (Config-27); the 24 px target comes from ::before. */
+.sw {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--field-border);
+  cursor: pointer;
+}
+
+.sw::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+
+.sw::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--bg-raised);
+}
+
+.sw.on {
+  background: var(--accent);
+}
+
+.sw.on::after {
+  background: var(--bg-editor);
+}
+
+.nav:focus-visible,
+.seg button:focus-visible,
+.sw:focus-visible,
+.tk input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.tk input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.tk ~ .dlg-actions {
+  margin-top: 20px;
+}

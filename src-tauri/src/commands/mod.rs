@@ -4,16 +4,19 @@
 
 use serde::Serialize;
 use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow};
 
 use crate::auth::server::ServerUrl;
 use crate::auth::{self, AuthState, LoginError, LoginInfo};
 use crate::net;
-use crate::security::clipboard::ClipboardState;
+use crate::security::{self, clipboard::ClipboardState};
 use crate::settings::{Computer, Settings, SettingsError, SettingsState};
 use crate::store::{Listing, LocalCopy};
 use crate::sync::download::{self, DownloadError, Progress};
 use crate::webdav::{Client, DavError, DavPath};
+
+/// Label of the settings window; the frontend picks its screen by it.
+const SETTINGS_WINDOW: &str = "settings";
 
 /// Opens the Nextcloud login window and waits for the approval (docs/05).
 /// Returns the session without the password. `remember` empty means the
@@ -181,9 +184,11 @@ pub async fn folders_list(
 }
 
 /// Acesso-05 "Continuar": creates the folder when it is new ("Será
-/// criada") and keeps it as the notes folder.
+/// criada") and keeps it as the notes folder. From the settings window
+/// ("Trocar pasta…"), the main window is told.
 #[tauri::command]
 pub async fn notes_folder_choose(
+    window: WebviewWindow,
     auth: State<'_, AuthState>,
     settings: State<'_, SettingsState>,
     path: String,
@@ -196,9 +201,13 @@ pub async fn notes_folder_choose(
     if create {
         files_client(&auth).await?.mkcol(&folder).await?;
     }
-    settings
+    let updated = settings
         .update(|s| s.notes_folder = Some(folder.segments().join("/")))
-        .map_err(|_| FolderError::Settings)
+        .map_err(|_| FolderError::Settings)?;
+    if window.label() != crate::MAIN_WINDOW {
+        account_changed(window.app_handle());
+    }
+    Ok(updated)
 }
 
 /// "Abrir no navegador" while waiting for the approval (docs/07, step 4).
@@ -238,20 +247,76 @@ pub fn login_info(state: State<'_, AuthState>) -> Option<LoginInfo> {
 
 /// "Sair da conta": revokes the app password on the server and forgets it.
 /// `erase_local_copy` is the user's answer about the notes kept on this
-/// computer (docs/04); they go only after the access is revoked.
+/// computer (docs/04); they go only after the access is revoked, and then the
+/// app is back at the first use (D74). Without a session (login not
+/// remembered) there is nothing to revoke, and the answer still counts.
 #[tauri::command]
 pub async fn logout(
+    app: AppHandle,
     state: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
     copy: State<'_, CopyState>,
     erase_local_copy: bool,
 ) -> Result<(), LoginError> {
-    auth::logout(&state).await?;
-    if erase_local_copy {
-        // A download still running fails now that the access is revoked, and
-        // lets go of the copy.
-        copy.0.lock().await.erase().map_err(|_| LoginError::Disk)?;
+    match auth::logout(&state).await {
+        Ok(()) | Err(LoginError::NotLoggedIn) => {}
+        Err(e) => return Err(e),
     }
-    Ok(())
+    let erased = if erase_local_copy {
+        erase_account(&settings, &copy).await
+    } else {
+        Ok(())
+    };
+    // Also after a failed erase: the access is gone and the list must say so.
+    account_changed(&app);
+    erased
+}
+
+async fn erase_account(settings: &SettingsState, copy: &CopyState) -> Result<(), LoginError> {
+    // A download still running fails now that the access is revoked, and lets
+    // go of the copy.
+    copy.0.lock().await.erase().map_err(|_| LoginError::Disk)?;
+    settings
+        .update(Settings::forget_account)
+        .map(|_| ())
+        .map_err(|_| LoginError::Unexpected)
+}
+
+/// Tells the main window that the account or the notes folder changed in the
+/// settings window, so it reads them again. Carries nothing.
+const ACCOUNT_CHANGED: &str = "account-changed";
+
+fn account_changed(app: &AppHandle) {
+    let _ = app.emit_to(crate::MAIN_WINDOW, ACCOUNT_CHANGED, ());
+}
+
+/// Opens the settings window (docs/06, section 9), or brings it to the front.
+/// Async: on Windows, creating a window in a blocking command deadlocks.
+#[tauri::command]
+pub async fn settings_open(app: AppHandle) -> Result<(), ()> {
+    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
+        let _ = window.unminimize();
+        return window.set_focus().map_err(|_| ());
+    }
+    let url = WebviewUrl::App("index.html".into());
+    let mut builder = security::window_builder(&app, SETTINGS_WINDOW, url)
+        .ok_or(())?
+        .inner_size(880.0, 640.0)
+        .min_inner_size(760.0, 560.0)
+        .center();
+    if cfg!(target_os = "macos") {
+        builder = builder.minimizable(false).maximizable(false);
+    }
+    let window = builder.build().map_err(|_| ())?;
+    security::harden_webview(&window).map_err(|_| ())
+}
+
+/// Closes the settings window (after signing out).
+#[tauri::command]
+pub async fn settings_close(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(SETTINGS_WINDOW) {
+        let _ = window.destroy();
+    }
 }
 
 /// Copies text from the app with the protection markers (rule Z9).
@@ -351,6 +416,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         logout,
         server_check,
         settings_get,
+        settings_open,
+        settings_close,
         settings_set_computer,
         settings_change_computer,
         settings_set_remember_login,
@@ -383,6 +450,25 @@ mod tests {
         // Adjusted: stays.
         apply_settings(&auth, &settings, |s| s.remember_login = Some(true)).unwrap();
         assert!(set(Computer::Shared).remembers_login());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn erasing_goes_back_to_the_first_use() {
+        let (dir, settings) = settings_in("erase");
+        settings
+            .update(|s| {
+                s.server = Some("https://nuvem.exemplo.com.br".into());
+                s.login_name = Some("usuario".into());
+                s.notes_folder = Some("Notas".into());
+            })
+            .unwrap();
+        let local = LocalCopy::open(dir.join("notas")).unwrap();
+        local.write("Casa/Reforma.md", b"pintar").unwrap();
+        let copy = CopyState(tokio::sync::Mutex::new(local));
+        erase_account(&settings, &copy).await.unwrap();
+        assert!(!copy.0.lock().await.exists("Casa/Reforma.md"));
+        assert_eq!(settings.get(), Settings::default());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

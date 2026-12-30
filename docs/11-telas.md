@@ -134,6 +134,9 @@ Janela própria (`06-ui.md`, seção 9). Abre na última seção vista.
 
 ### Config-27 Conta
 Servidor (com "Conectado"), usuário, pasta das notas ("Trocar pasta…" abre Acesso-05 em modo de troca); tipo de computador; lembrar o login; "Sair da conta…" (diálogo de Comp-25).
+- **Textos** (aprovados pelo dono em 30/12/2026, D74; a imagem ainda fala em cofre e travamento): "Pasta das notas"; tipo de computador: "Define o padrão de “Lembrar o login”. Mudar aqui não altera o que você já ajustou."
+- **Estados:** "Conectado" só quando o Nextcloud aceita o acesso naquele momento; sem login, "Trocar pasta…" fica desativado.
+- **Sair da conta:** o diálogo tem a caixa "Apagar também as notas guardadas neste computador", desmarcada. Sem marcar, a janela principal continua com a lista e o botão para entrar; marcando, volta às boas-vindas. Se não der para revogar o acesso (sem internet), o diálogo continua aberto e diz por quê; nada é apagado.
 
 ### Config-28 Segurança
 Fora de uso desde a D65 (22/12/2026): não havia mais cofre. A imagem fica em `docs/telas/png/` só como histórico; não construir. Nenhuma das opções continua: trancar, senha e chave saíram; a área de transferência protegida fica sempre ligada (D68); o título nos lembretes passa a ser o padrão (D16); a rede deixa de ter estado próprio (D67). A seção some da janela de configurações.

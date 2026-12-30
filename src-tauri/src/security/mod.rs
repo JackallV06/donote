@@ -3,7 +3,7 @@
 
 pub mod clipboard;
 
-use tauri::{App, Manager, WebviewWindow};
+use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 // Crashpad is WebView2's (Windows); the tests run everywhere.
 #[cfg(any(windows, test))]
@@ -75,6 +75,35 @@ mod windows_error_reporting {
     }
 }
 
+/// The start of every window the app opens besides the main one: title always
+/// "DoNote" (rule 6), anonymous (Z2, Z15) and with the main window's browser
+/// switches (rule 2: no SmartScreen, crash reports or background traffic).
+/// WebView2 also refuses a second window whose switches differ from the first
+/// one's. Call `harden_webview` on the window it builds.
+pub fn window_builder<'a>(
+    app: &'a AppHandle,
+    label: &str,
+    url: WebviewUrl,
+) -> Option<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>> {
+    let main = main_window_config(app.config())?;
+    let mut builder = WebviewWindowBuilder::new(app, label, url)
+        .title("DoNote")
+        .incognito(true)
+        .zoom_hotkeys_enabled(main.zoom_hotkeys_enabled);
+    if let Some(args) = &main.additional_browser_args {
+        builder = builder.additional_browser_args(args);
+    }
+    Some(builder)
+}
+
+fn main_window_config(config: &tauri::Config) -> Option<&tauri::utils::config::WindowConfig> {
+    config
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == crate::MAIN_WINDOW)
+}
+
 /// Applies the native webview settings that the config file cannot express,
 /// to every window that exists at startup.
 pub fn harden_webviews(app: &App) -> tauri::Result<()> {
@@ -99,6 +128,22 @@ pub fn harden_webview(window: &WebviewWindow) -> tauri::Result<()> {
     let _ = window;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn extra_windows_take_the_main_window_browser_switches() {
+        let config: tauri::Config =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        let main = main_window_config(&config).expect("main window in tauri.conf.json");
+        let args = main.additional_browser_args.as_deref().unwrap_or_default();
+        assert!(args.contains("msSmartScreenProtection"));
+        assert!(args.contains("--disable-crash-reporter"));
+        assert!(args.contains("--disable-background-networking"));
+    }
 }
 
 #[cfg(windows)]

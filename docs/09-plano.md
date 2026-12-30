@@ -152,7 +152,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
   Aceite: com a rede desligada, o app abre e mostra as notas; derrubar o app no meio de uma gravação não corrompe a cópia.
 - **0.2-05 Tela provisória da lista.** Lista simples de cadernos e notas, só leitura, para o dono conferir que a pasta chegou. Some na v0.3, quando chega a tela principal.
 - **0.2-06 Configurações, primeira parte.** Janela de configurações com Conta (`Config-27`): lembrar o login, sair da conta (revoga e pergunta se apaga a cópia local).
-  Aceite: cada opção aplica na hora (D31); "Sair da conta" revoga a senha de aplicativo no servidor.
+  Aceite: cada opção aplica na hora (D31); "Sair da conta" revoga a senha de aplicativo no servidor. Inclui "Trocar pasta…" e só a seção Conta (D74).
 
 **Fora desta entrega.** Editar notas; importação.
 
