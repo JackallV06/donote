@@ -18,6 +18,8 @@ export default defineConfig({
   build: {
     // No source maps in the shipped app: nothing that helps rebuild the UI state.
     sourcemap: false,
+    // Every font stays a file: the CSP refuses `data:` (tests/config.rs).
+    assetsInlineLimit: 0,
     target: ["es2022", "chrome120", "safari17"],
   },
   test: {
