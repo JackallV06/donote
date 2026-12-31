@@ -11,7 +11,8 @@ import { withViewTransition } from "../../lib/motion";
 import { hasCommand, hasCommandAlt, isMac, shortcut } from "../../lib/platform";
 import { WindowDrag } from "../../components/WindowDrag";
 import { FolderStep } from "../firstUse/steps/FolderStep";
-import { listFits, notesOf, SIDEBAR } from "./model";
+import type { EditorHost } from "../../editor/noteLinks";
+import { linkedNote, listFits, notesOf, SIDEBAR } from "./model";
 import { NoteEditor } from "./NoteEditor";
 import { NoteList } from "./NoteList";
 import type { Naming } from "./NotebookTree";
@@ -71,6 +72,19 @@ export function MainScreen({
       window.removeEventListener("online", retry);
     };
   }, [start]);
+
+  const openPath = note?.path ?? "";
+  const host = useMemo<EditorHost>(() => {
+    const find = (target: string) => linkedNote(listing?.notes ?? [], target, openPath);
+    return {
+      noteExists: (target) => find(target) !== null,
+      openNote: (target) => {
+        const path = find(target);
+        if (path !== null) void openNote(path);
+      },
+      copy: (text) => void commands.clipboardCopyText(text).catch(() => {}),
+    };
+  }, [listing, openPath, openNote]);
 
   const showSidebar = sidebarShown && !focusMode;
   const fits = listFits(windowWidth, showSidebar ? sidebarWidth : 0);
@@ -212,7 +226,7 @@ export function MainScreen({
           onChooseFolder={() => setChoosingFolder(true)}
         />
         {open ? (
-          <NoteEditor key={open.path} note={open} body={note.body} now={now} />
+          <NoteEditor key={open.path} note={open} body={note.body} now={now} host={host} />
         ) : (
           <div className="empty no-note">
             {listing && (

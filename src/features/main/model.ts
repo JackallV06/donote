@@ -48,6 +48,22 @@ export function remap(path: string, from: string, to: string): string {
   return isInside(path, from) ? to + path.slice(from.length) : path;
 }
 
+/**
+ * The note a `[[link]]` points to: by title or by the end of the path, as in
+ * Obsidian. Among notes of the same name, the one in the same notebook, then
+ * the one with the shortest path.
+ */
+export function linkedNote(notes: ListedNote[], target: string, from: string): string | null {
+  const plainPath = (path: string) =>
+    path.normalize("NFC").replace(/\.md$/i, "").toLocaleLowerCase("pt-BR");
+  const wanted = SEPARATOR + plainPath(target).replace(/^\/+/, "");
+  const found = notes
+    .map((n) => n.path)
+    .filter((path) => (SEPARATOR + plainPath(path)).endsWith(wanted))
+    .sort((a, b) => a.length - b.length || collator.compare(a, b));
+  return found.find((path) => parentOf(path) === parentOf(from)) ?? found[0] ?? null;
+}
+
 /** Parents first; inside each, the manual order and then the alphabet. */
 function inOrder(order: Listing["order"]): (a: string, b: string) => number {
   return (a, b) => {

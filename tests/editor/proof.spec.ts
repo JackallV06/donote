@@ -41,42 +41,107 @@ async function cursorOnLine(page: Page, line: number) {
   );
 }
 
-async function lineBoxes(page: Page): Promise<Box[]> {
-  return page.$$eval(".cm-line", (lines) =>
-    lines.map((line) => {
+/** The boxes of the lines on the page, by line number. */
+async function lineBoxes(page: Page): Promise<Map<number, Box>> {
+  const boxes = await page.$$eval(".cm-line", (lines) => {
+    const view = window.donoteEditor;
+    return lines.map((line): [number, Box] => {
       const rect = line.getBoundingClientRect();
-      return { top: rect.top, height: rect.height, text: line.textContent ?? "" };
-    }),
-  );
+      const number = view.state.doc.lineAt(view.posAtDOM(line)).number;
+      return [number, { top: rect.top, height: rect.height, text: line.textContent ?? "" }];
+    });
+  });
+  return new Map(boxes);
 }
 
+const lineOf = (page: Page, start: string) =>
+  page.evaluate((text) => {
+    const { doc } = window.donoteEditor.state;
+    return doc.lineAt(doc.toString().indexOf(text)).number;
+  }, start);
+
 test("markers appear and disappear without moving any line (D37)", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 2000 });
   await openProof(page, "sample");
   const lineCount = await page.evaluate(() => window.donoteEditor.state.doc.lines);
   // Baseline: cursor on the empty last line, every marker hidden.
   await cursorOnLine(page, lineCount);
   const baseline = await lineBoxes(page);
-  expect(baseline[0].text).toBe("Título 1"); // "# " hidden
+  expect(baseline.get(1)?.text).toBe("Título 1"); // "# " hidden
 
-  const lines = Array.from({ length: lineCount - 1 }, (_, i) => i + 1);
-  const compare = async (line: number) => {
+  for (let line = 1; line < lineCount; line += 1) {
     await cursorOnLine(page, line);
     const boxes = await lineBoxes(page);
-    boxes.forEach((box, i) => {
-      const where = `line ${i + 1} with the cursor on line ${line}`;
+    // A table is one block while it is not being edited: its lines have no
+    // box in the baseline, and the ones below it tell whether it grew.
+    for (const [number, box] of boxes) {
+      const before = baseline.get(number);
+      if (!before) continue;
+      const where = `line ${number} with the cursor on line ${line}`;
       expect
-        .soft(Math.abs(box.height - baseline[i].height), `height of ${where}`)
+        .soft(Math.abs(box.height - before.height), `height of ${where}`)
         .toBeLessThanOrEqual(SAME_PLACE_PX);
       expect
-        .soft(Math.abs(box.top - baseline[i].top), `top of ${where}`)
+        .soft(Math.abs(box.top - before.top), `top of ${where}`)
         .toBeLessThanOrEqual(SAME_PLACE_PX);
-    });
-  };
-  // One line after the other: the cursor can only be in one place.
-  await lines.reduce((previous, line) => previous.then(() => compare(line)), Promise.resolve());
+    }
+  }
   // On the heading line being edited, the marker shows.
   await cursorOnLine(page, 1);
-  expect((await lineBoxes(page))[0].text).toBe("# Título 1");
+  expect((await lineBoxes(page)).get(1)?.text).toBe("# Título 1");
+});
+
+test("a table is edited where it is clicked, and with the arrows", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 2000 });
+  await openProof(page, "sample");
+  await page.getByRole("cell", { name: "dia 10" }).click();
+  const at = () =>
+    page.evaluate(() => {
+      const { state } = window.donoteEditor;
+      const head = state.selection.main.head;
+      return { line: state.doc.lineAt(head).number, next: state.sliceDoc(head, head + 6) };
+    });
+  const row = await lineOf(page, "| **Condomínio**");
+  expect(await at()).toEqual({ line: row, next: "dia 10" });
+  await expect(page.locator(".cm-md-table")).toHaveCount(0);
+
+  const below = await lineOf(page, "---\n\n####");
+  await cursorOnLine(page, below - 1);
+  await expect(page.locator(".cm-md-table")).toHaveCount(1);
+  await page.keyboard.press("ArrowUp");
+  expect((await at()).line).toBe(row + 1);
+  const above = await lineOf(page, "| Conta");
+  await cursorOnLine(page, above - 1);
+  await expect(page.locator(".cm-md-table")).toHaveCount(1);
+  await page.keyboard.press("ArrowDown");
+  expect((await at()).line).toBe(above);
+  await expect(page.locator(".cm-md-table")).toHaveCount(0);
+});
+
+test("clicking a box marks the task without entering editing", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 2000 });
+  await openProof(page, "sample");
+  await cursorOnLine(page, 2);
+  const line = await lineOf(page, "- [ ] tarefa aberta");
+  const text = () => page.evaluate((n) => window.donoteEditor.state.doc.line(n).text, line);
+  const box = page.getByRole("checkbox").first();
+  await box.click();
+  expect(await text()).toBe("- [x] tarefa aberta");
+  await expect(box).toHaveAttribute("aria-checked", "true");
+  await box.click();
+  expect(await text()).toBe("- [ ] tarefa aberta");
+});
+
+test("links open the note, and the block of code copies", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 2000 });
+  await openProof(page, "sample");
+  await page.getByRole("link", { name: "Plano" }).click();
+  await page.getByRole("link", { name: "Sumiu" }).click();
+  await page.getByRole("button", { name: "Copiar" }).click();
+  expect(await page.evaluate(() => window.opened)).toEqual([
+    "Plano",
+    "let nota = copia.ler(&arquivo)?;\n// só na memória",
+  ]);
 });
 
 test("typing in a 50 thousand character note has no perceptible delay", async ({ page }, info) => {

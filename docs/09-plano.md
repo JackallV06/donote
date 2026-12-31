@@ -178,6 +178,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
   Feito em 31/12/2026, já com a fila de envio (vale sem internet). Falta rodar contra o Nextcloud de teste, no Mac e no Windows. "Nova nota neste caderno" entra na 0.3-03, "Exportar caderno…" na v0.6 e o "Desfazer" na 0.3-08.
 - **0.3-03 Notas e editor.** Criar (⌘N), título (renomeia o arquivo), prévia ao vivo com todos os elementos de `Comp-23` menos anexos, partindo da prova 0.1-09, modo leitura (⌘E), duplicar, copiar link, ordenação da lista.
   Aceite: D37 respeitada em todos os elementos; nota de 50 mil caracteres sem atraso.
+  Em andamento: a prévia com todos os elementos está pronta (31/12/2026), ainda só para leitura no app. Faltam criar, título, modo leitura, duplicar, copiar link e ordenação.
 - **0.3-04 Salvar.** Gravação na cópia local 1 s depois da última tecla e ao trocar de nota ou fechar; envio com `If-Match` ou `If-None-Match`; estados da barra de status de `07-ux.md`; "Salvando…" só depois de 1 s e por no mínimo 500 ms (D36).
   Aceite: testes de cada estado; nenhum PUT sem `If-Match` ou `If-None-Match`.
 - **0.3-05 Sem internet.** Alterações ficam pendentes na cópia local e sobem quando a conexão volta; faixa, estados e "Tentar agora" (`07-ux.md`); novas tentativas em 2, 4, 8… até 60 s.

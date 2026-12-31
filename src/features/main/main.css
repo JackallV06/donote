@@ -546,11 +546,6 @@
   padding: 0;
 }
 
-.art .cm-editor .cm-line {
-  padding-right: 0;
-  padding-left: 0;
-}
-
 /* ---------- Status bar ---------- */
 .status {
   height: 32px;

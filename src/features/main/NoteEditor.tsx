@@ -5,7 +5,8 @@
 import { useEffect, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import type { ListedNote } from "../../ipc/bindings";
-import { createEditor } from "../../editor/createEditor";
+import { createEditor, setHost } from "../../editor/createEditor";
+import type { EditorHost } from "../../editor/noteLinks";
 import { t } from "../../i18n";
 import { changedAt, elapsed, shortDate } from "./model";
 
@@ -21,32 +22,35 @@ export function NoteEditor({
   note,
   body,
   now,
+  host,
 }: {
   note: ListedNote;
   body: string | null;
   now: number;
+  host: EditorHost;
 }) {
   return (
     <div className="scroll" data-note-scroll tabIndex={-1}>
       <article className="art">
         <h1 className={note.title ? "h1n" : "h1n untitled"}>{note.title || t("main.untitled")}</h1>
         <div className="edited">{editedText(changedAt(note), now)}</div>
-        {body !== null && <Body key={note.path} label={note.title} text={body} />}
+        {body !== null && <Body key={note.path} label={note.title} text={body} host={host} />}
       </article>
     </div>
   );
 }
 
-function Body({ label, text }: { label: string; text: string }) {
+function Body({ label, text, host }: { label: string; text: string; host: EditorHost }) {
   const parent = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
-  const first = useRef({ text, label });
+  const first = useRef({ text, label, host });
 
   useEffect(() => {
     if (!parent.current) return;
     const view = createEditor(parent.current, first.current.text, {
       readOnly: true,
       label: first.current.label,
+      host: first.current.host,
     });
     editor.current = view;
     return () => {
@@ -54,6 +58,11 @@ function Body({ label, text }: { label: string; text: string }) {
       editor.current = null;
     };
   }, []);
+
+  // A note was created, renamed or deleted: links may lead somewhere else.
+  useEffect(() => {
+    if (editor.current) setHost(editor.current, host);
+  }, [host]);
 
   // The note changed in the Nextcloud: the text changes in place, so the
   // scroll stays where it was.

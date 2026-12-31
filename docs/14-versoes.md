@@ -135,7 +135,7 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
 | `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
-| CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 | v0.1 (0.1-09) |
+| CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 / `language-data` 6.5 | v0.1 (0.1-09) e v0.3 (0.3-03) |
 | Lucide (`lucide-react`) / Radix (`@radix-ui/react-alert-dialog`) | 1.95 / 1.2 | v0.2 (0.2-02) |
 | TanStack Virtual (`@tanstack/react-virtual`) / Zustand / `@radix-ui/react-dialog` / `@radix-ui/react-context-menu` | 3.15 / 5.1 / 1.3 / 2.5 | v0.3 (0.3-01 e 0.3-02) |
 | `uuid` / `yaml-rust2` / `futures-util` | 1 (v4) / 0.13 / 0.3 | v0.2 (0.2-03 e 0.2-04) |
@@ -169,3 +169,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 3.4 | 31/12/2026 | Fechamento da v0.2 (demonstração no Mac aprovada pelo dono); definição do `format_version` passa para a v0.3, antes da primeira gravação na pasta |
 | 3.5 | 31/12/2026 | Início da v0.3: `format_version` em `.donote.json` (D76), com a história 0.3-00; o que ainda não funciona fica escondido na tela principal (D77) |
 | 3.6 | 31/12/2026 | Lacunas da tela principal (D78, aprovada pelo dono) e dos cadernos (D79, aprovada pelo dono, menos o item f): ordem manual dos cadernos na cópia local, não nas configurações; envio das mudanças por uma fila (`03-arquitetura.md`) |
+| 3.7 | 31/12/2026 | Links entre notas em `02-funcionalidades.md` corrigidos para `[[Título]]`, como na D69 (o texto antigo usava `note:<id>`); prévia completa da nota em `03-arquitetura.md`; D80 proposta |

@@ -9,6 +9,7 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - Em janela estreita, a lista vira uma camada que abre pelo botão "Mostrar lista". ⌘\ (Ctrl+\) esconde a barra lateral, e ⌘⇧\ (Ctrl+Shift+\) deixa só a nota.
 - Cadernos: criar ("+" ou Ctrl+Alt+N; ⌘⌥N no Mac), renomear (F2), mover ("Mover para…" ou arrastando), mudar a ordem e excluir. Excluir leva as notas para a lixeira e diz quantas são.
 - As mudanças nos cadernos valem na hora, mesmo sem internet, e sobem ao Nextcloud quando a conexão volta. A barra de status mostra quantas faltam enviar.
+- A nota aberta mostra todos os elementos do Markdown: links, texto tachado, código com o botão "Copiar", tabelas, citações, divisores e listas com recuo. Clicar num link entre notas (`[[Título]]`) abre a nota.
 - As notas podem ser abertas enquanto as outras ainda estão baixando.
 
 ### Segurança

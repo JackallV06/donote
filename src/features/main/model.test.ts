@@ -6,6 +6,7 @@ import {
   destinations,
   dropOf,
   elapsed,
+  linkedNote,
   listFits,
   localTimestamp,
   notesOf,
@@ -111,6 +112,24 @@ describe("changes to the notebooks", () => {
     const written = localTimestamp(new Date(1_767_225_600_000));
     expect(written).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
     expect(Date.parse(written)).toBe(1_767_225_600_000);
+  });
+});
+
+describe("links between notes", () => {
+  const notes = ["Casa/Plano.md", "Trabalho/Antigo/Plano.md", "Trabalho/Meu plano.md"].map((p) =>
+    note(p),
+  );
+  it("finds by title, without minding capitals", () => {
+    expect(linkedNote(notes, "plano", "Pessoal/Outra.md")).toBe("Casa/Plano.md");
+    expect(linkedNote(notes, "Meu plano", "Casa/Plano.md")).toBe("Trabalho/Meu plano.md");
+  });
+  it("prefers the one in the same notebook, and accepts the path", () => {
+    expect(linkedNote(notes, "Plano", "Trabalho/Antigo/Outra.md")).toBe("Trabalho/Antigo/Plano.md");
+    expect(linkedNote(notes, "Antigo/Plano", "Casa/Outra.md")).toBe("Trabalho/Antigo/Plano.md");
+  });
+  it("part of a title is not the title", () => {
+    expect(linkedNote(notes, "lano", "Casa/Outra.md")).toBeNull();
+    expect(linkedNote(notes, "", "Casa/Outra.md")).toBeNull();
   });
 });
 

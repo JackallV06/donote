@@ -88,6 +88,7 @@
   "sync.sending.many": "Enviando {count} alterações guardadas…",
   "sync.waiting.one": "1 alteração aguardando envio",
   "sync.waiting.many": "{count} alterações aguardando envio",
+  "editor.copyCode": "Copiar",
   "notebook.new": "Novo caderno",
   "notebook.newHint": "Novo caderno ({shortcut})",
   "notebook.newInside": "Novo subcaderno",

@@ -42,7 +42,7 @@
 - Ordenação da lista: alteração mais recente (padrão), data de criação ou título.
 - Duplicar, mover para outro caderno, copiar link interno.
 - Markdown: CommonMark com extensões GFM (tabelas, listas de tarefas, tachado, links automáticos), blocos de código com destaque de sintaxe e citações.
-- Links entre notas: ao digitar `[[`, abre uma busca de notas; a escolha insere `[Título](note:<id>)`. Clicar no link abre a nota. Se a nota de destino for renomeada, o link continua funcionando (aponta para o id).
+- Links entre notas: ao digitar `[[`, abre uma busca de notas; a escolha insere `[[Título]]`, como no Obsidian (D69). Clicar no link abre a nota. Se a nota de destino for renomeada, o DoNote atualiza os links que apontam para ela.
 - Modo leitura (⌘E / Ctrl+E): esconde toda a sintaxe e bloqueia a edição.
 
 ## Tags
