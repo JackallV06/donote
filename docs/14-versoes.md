@@ -7,7 +7,7 @@ Regras para numerar, registrar e publicar cada atualização do DoNote, do forma
 | Item | Onde fica | Formato | Quem muda |
 |---|---|---|---|
 | App | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (sempre iguais) | SemVer `MAJOR.MINOR.PATCH` | Claude Code, no fim de cada entrega ou correção |
-| Formato da pasta das notas | `format_version` num arquivo de controle na pasta das notas [nome e formato a definir na 0.2-03] | Inteiro (1, 2, 3…) | Só com migração testada e aprovação do dono (seção 4) |
+| Formato da pasta das notas | `format_version` num arquivo de controle na pasta das notas [nome e formato a definir na v0.3, antes da primeira gravação na pasta; a v0.2 só lê] | Inteiro (1, 2, 3…) | Só com migração testada e aprovação do dono (seção 4) |
 | Cópia local | `"v"` no arquivo de estado da cópia local (ETags e pendências) | Inteiro | Quando o formato mudar; o app lê a versão anterior ou baixa a pasta de novo |
 | Configurações locais | `"v"` em `settings.json`, na pasta de configurações do app (D71) | Inteiro | Quando uma chave mudar de nome ou de tipo; migração na abertura |
 | Diretrizes (`CLAUDE.md` e `docs/`) | Seção 10 deste documento | `MAJOR.MINOR` | Quem alterar as diretrizes |
@@ -164,3 +164,4 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 3.1 | 23/12/2026 | Fechamento da v0.1: macOS mínimo 15 e Windows mínimo 10; demonstração da v0.1 dispensada pelo dono e teste manual no Mac levado para a demonstração da v0.2 (D70) |
 | 3.2 | 23/12/2026 | Início da v0.2: textos novos de Acesso-01 e Acesso-02 aprovados pelo dono; primeiro uso com 5 passos até a v0.6; configurações em `settings.json` do núcleo (D71); textos novos de Acesso-02, Acesso-04 e Acesso-05 e login em janela própria (D72), aprovados pelo dono |
 | 3.3 | 30/12/2026 | Janela de configurações da v0.2: textos sem o cofre, só a seção Conta, "Trocar pasta…" e a caixa para apagar a cópia local ao sair da conta (D74); título da janela sempre "DoNote" (D75); assinatura local do app no macOS e como abrir pela primeira vez no macOS 15 |
+| 3.4 | 31/12/2026 | Fechamento da v0.2 (demonstração no Mac aprovada pelo dono); definição do `format_version` passa para a v0.3, antes da primeira gravação na pasta |
