@@ -138,6 +138,24 @@ describe("provisional list (0.2-05)", () => {
     await waitFor(() => expect(changed).toBe(1));
   });
 
+  it("a folder of a newer version says to update the app, with nothing to try again", async () => {
+    mockIPC((cmd) => {
+      if (cmd === "notes_list") return BEFORE;
+      if (cmd === "session_restore") return SESSION;
+      if (cmd === "notes_download") throw { kind: "NewerFormat" };
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<ListTempScreen server={SERVER} folder="DoNote" onFolderChanged={() => undefined} />);
+    expect(
+      await screen.findByText(
+        "Esta pasta foi atualizada por uma versão mais nova do DoNote. Atualize o app para continuar salvando nela.",
+        { exact: false },
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Ideias para o DoNote")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+  });
+
   it("names the folder and the server when the folder is gone", () => {
     expect(syncMessage({ kind: "FolderNotFound" }, SERVER, "DoNote")).toBe(
       "A pasta DoNote não existe mais em nuvem.exemplo.com.br. Ela pode ter sido renomeada ou apagada. Suas notas continuam neste computador.",

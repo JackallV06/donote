@@ -340,6 +340,8 @@ pub enum SyncError {
     Unauthorized,
     /// docs/05: the notes folder was renamed or deleted in the Nextcloud.
     FolderNotFound,
+    /// docs/14, section 4: a newer DoNote changed the folder.
+    NewerFormat,
     Disk,
     Unexpected,
 }
@@ -395,6 +397,7 @@ pub async fn notes_download(
     .await
     .map_err(|e| match e {
         DownloadError::Remote(e) => e.into(),
+        DownloadError::NewerFormat => SyncError::NewerFormat,
         DownloadError::Disk => SyncError::Disk,
     })?;
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);

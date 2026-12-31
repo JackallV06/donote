@@ -7,6 +7,7 @@ use std::path::Path;
 
 use super::document::{Meta, Note};
 use super::file_name::title_of;
+use super::format::CONTROL_FILE;
 
 pub const ATTACHMENTS: &str = "anexos";
 pub const TRASH: &str = ".lixeira";
@@ -21,6 +22,8 @@ pub enum Kind {
     Attachments,
     /// `.lixeira/` at the root.
     Trash,
+    /// `.donote.json` at the root: the format of the folder (`format.rs`).
+    Control,
     /// Anything else (`.obsidian/`, other files): left as it is.
     Unknown,
 }
@@ -39,6 +42,9 @@ pub fn kind_of(name: &str, is_dir: bool, at_root: bool) -> Kind {
             return Kind::Unknown;
         }
         return Kind::Notebook;
+    }
+    if at_root && name == CONTROL_FILE {
+        return Kind::Control;
     }
     if !name.starts_with('.') && title_of(name).is_some() {
         Kind::Note
@@ -105,7 +111,7 @@ fn walk(dir: &Path, notebook: &str, listing: &mut Listing) -> std::io::Result<()
                     meta: note.meta(),
                 });
             }
-            Kind::Attachments | Kind::Trash => {}
+            Kind::Attachments | Kind::Trash | Kind::Control => {}
             Kind::Unknown => listing.unknown.push(path),
         }
     }
@@ -156,6 +162,9 @@ mod tests {
         assert_eq!(kind_of("Reforma.md", false, false), Kind::Note);
         assert_eq!(kind_of("foto.png", false, false), Kind::Unknown);
         assert_eq!(kind_of(".DS_Store", false, true), Kind::Unknown);
+        assert_eq!(kind_of(".donote.json", false, true), Kind::Control);
+        assert_eq!(kind_of(".donote.json", false, false), Kind::Unknown);
+        assert_eq!(kind_of(".donote.json", true, true), Kind::Unknown);
     }
 
     #[test]

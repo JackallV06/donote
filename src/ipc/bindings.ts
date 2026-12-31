@@ -228,7 +228,9 @@ export type Settings_Serialize = {
 /**  What the download can report. No path, no title. */
 export type SyncError = { kind: "NotLoggedIn" } | { kind: "NoFolder" } | { kind: "NoConnection" } | { kind: "InvalidCertificate" } | { kind: "Unauthorized" } | 
 /**  docs/05: the notes folder was renamed or deleted in the Nextcloud. */
-{ kind: "FolderNotFound" } | { kind: "Disk" } | { kind: "Unexpected" };
+{ kind: "FolderNotFound" } | 
+/**  docs/14, section 4: a newer DoNote changed the folder. */
+{ kind: "NewerFormat" } | { kind: "Disk" } | { kind: "Unexpected" };
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

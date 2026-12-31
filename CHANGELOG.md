@@ -4,6 +4,9 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 
 ## [Não publicado]
 
+### Segurança
+- A pasta das notas passa a dizer em que formato está, num arquivo pequeno e oculto (`.donote.json`). Se uma versão mais nova do DoNote mudar a pasta, a versão antiga avisa e não mexe nela (D76).
+
 ## [0.2.0] - 2026-12-31
 
 ### Novidades

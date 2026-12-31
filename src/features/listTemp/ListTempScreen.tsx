@@ -24,6 +24,7 @@ const ERRORS: Partial<Record<SyncError["kind"], MessageKey>> = {
   InvalidCertificate: "listTemp.error.invalidCertificate",
   Unauthorized: "listTemp.error.revoked",
   FolderNotFound: "listTemp.error.folderNotFound",
+  NewerFormat: "listTemp.error.newerFormat",
 };
 
 export function syncMessage(error: SyncError, server: string, folder: string): string {
@@ -158,7 +159,7 @@ export function ListTempScreen({
             <button type="button" onClick={() => setChoosingFolder(true)}>
               {t("listTemp.chooseFolder")}
             </button>
-          ) : (
+          ) : phase.error.kind === "NewerFormat" ? null : (
             <button type="button" onClick={() => setRound((n) => n + 1)}>
               {t("listTemp.tryAgain")}
             </button>

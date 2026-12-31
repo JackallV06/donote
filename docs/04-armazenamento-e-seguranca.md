@@ -27,12 +27,14 @@ O usuário escolhe a pasta no primeiro uso (padrão: `DoNote`). Ela é uma pasta
       Reforma.md
   anexos/                      # imagens e PDFs das notas
     esboço-da-tela.png
+  .donote.json                 # número do formato da pasta (D76)
 ```
 
 - **Nome do arquivo:** o título da nota. Caracteres que os sistemas não aceitam em nomes (`/ \ : * ? " < > |`) viram `-`; nome repetido no mesmo caderno ganha " 2", " 3"… Renomear a nota renomeia o arquivo (MOVE no WebDAV, que mantém as versões do Nextcloud).
 - **Cadernos:** pastas. Mover a nota de caderno move o arquivo. A ordem manual dos cadernos fica nas configurações locais de cada computador.
 - **Anexos:** na pasta `anexos/` da raiz, com o nome original (repetido ganha " 2"). A nota aponta para eles com link Markdown relativo (`![esboço](../anexos/esboço-da-tela.png)`), que o Obsidian também entende.
 - **Links entre notas:** `[[Título da nota]]`, como no Obsidian.
+- **Formato da pasta:** `.donote.json` guarda só `{"format_version": 1}` (D76; regras em `14-versoes.md`, seção 4). Não fica na cópia local.
 - **Arquivos e pastas que o DoNote não reconhece** (por exemplo, a pasta `.obsidian`) ficam como estão: nunca são apagados nem alterados.
 
 ### Nota

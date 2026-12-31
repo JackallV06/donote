@@ -169,6 +169,32 @@ async fn integration_webdav_names_are_encoded() {
     assert_eq!(listing[1].path, odd);
 }
 
+/// The control file of the folder format (docs/14, section 4; D76).
+#[tokio::test]
+async fn integration_sync_folder_format() {
+    use crate::notes::format::{self, CONTROL_FILE};
+    use crate::sync::download::{DownloadError, ensure_format};
+    let folder = fresh_folder(USER, &admin_password()).await;
+    let control = path(CONTROL_FILE);
+    for _ in 0..2 {
+        ensure_format(&folder).await.expect("ensure format");
+        let found = folder.get(&control).await.expect("control file");
+        assert_eq!(found.body, format::control_file());
+    }
+
+    let folder = fresh_folder(USER, &admin_password()).await;
+    let newer = br#"{"format_version": 99}"#.to_vec();
+    folder
+        .put(&control, newer.clone(), Put::Create)
+        .await
+        .expect("newer control file");
+    assert!(matches!(
+        ensure_format(&folder).await,
+        Err(DownloadError::NewerFormat)
+    ));
+    assert_eq!(folder.get(&control).await.expect("still there").body, newer);
+}
+
 #[tokio::test]
 async fn integration_webdav_unauthorized() {
     let creds = credentials(BASE, USER, &random_password());
