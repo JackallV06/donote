@@ -455,7 +455,13 @@ mod tests {
                 .stderr(std::process::Stdio::null())
                 .spawn()
                 .unwrap();
-            std::thread::sleep(std::time::Duration::from_millis(400 + 150 * round));
+            // A busy machine takes a while to start it; only then does the
+            // moment of the crash count.
+            let started = std::time::Instant::now();
+            while !copy.exists("Notas/vivo.md") && started.elapsed().as_secs() < 30 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100 + 150 * round));
             child.kill().unwrap();
             child.wait().unwrap();
             let copy = LocalCopy::open(&root).unwrap();
