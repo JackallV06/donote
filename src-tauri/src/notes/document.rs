@@ -40,6 +40,8 @@ pub struct Meta {
     pub tags: Vec<String>,
     pub created: Option<String>,
     pub updated: Option<String>,
+    /// When the note went to the trash (docs/04, "Lixeira").
+    pub deleted: Option<String>,
 }
 
 impl Note {
@@ -96,6 +98,7 @@ impl Note {
             tags: tags_of(&doc["tags"]),
             created: scalar(&doc["created"]),
             updated: scalar(&doc["updated"]),
+            deleted: scalar(&doc["deleted"]),
         }
     }
 

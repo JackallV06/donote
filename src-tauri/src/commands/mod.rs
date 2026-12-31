@@ -11,8 +11,10 @@ use crate::auth::{self, AuthState, LoginError, LoginInfo};
 use crate::net;
 use crate::security::{self, clipboard::ClipboardState};
 use crate::settings::{Computer, Settings, SettingsError, SettingsState};
+use crate::store::notebooks::{self, NotebookError};
 use crate::store::{Listing, LocalCopy};
-use crate::sync::download::{self, DownloadError, Progress};
+use crate::sync::SharedCopy;
+use crate::sync::download::{DownloadError, Progress};
 use crate::webdav::{Client, DavError, DavPath};
 
 /// Label of the settings window; the frontend picks its screen by it.
@@ -153,6 +155,18 @@ impl From<DavError> for FolderError {
     }
 }
 
+impl From<SyncError> for FolderError {
+    fn from(e: SyncError) -> Self {
+        match e {
+            SyncError::NotLoggedIn => Self::NotLoggedIn,
+            SyncError::NoConnection => Self::NoConnection,
+            SyncError::InvalidCertificate => Self::InvalidCertificate,
+            SyncError::Unauthorized => Self::Unauthorized,
+            _ => Self::Unexpected,
+        }
+    }
+}
+
 async fn files_client(auth: &AuthState) -> Result<Client, FolderError> {
     let credentials = auth.credentials().ok_or(FolderError::NotLoggedIn)?;
     Ok(Client::connect(net::client(), &credentials, &DavPath::root()).await?)
@@ -183,6 +197,26 @@ pub async fn folders_list(
         .collect())
 }
 
+/// What waits to be sent goes to the folder it was made in, before another one
+/// takes its place in the local copy (rule 5). When that folder is gone
+/// (renamed in the Nextcloud, for instance), the changes stay, to go to the
+/// new one: `true`.
+async fn send_before_leaving(
+    auth: &AuthState,
+    settings: &SettingsState,
+    copy: &SharedCopy,
+) -> Result<bool, SyncError> {
+    if copy.copy().state().pending.is_empty() {
+        return Ok(false);
+    }
+    let (client, source) = notes_folder(auth, settings).await?;
+    match copy.send(&client, &source).await.map_err(SyncError::from) {
+        Ok(()) => Ok(false),
+        Err(SyncError::FolderNotFound) => Ok(true),
+        Err(e) => Err(e),
+    }
+}
+
 /// Acesso-05 "Continuar": creates the folder when it is new ("Será
 /// criada") and keeps it as the notes folder. From the settings window
 /// ("Trocar pasta…"), the main window is told.
@@ -191,6 +225,7 @@ pub async fn notes_folder_choose(
     window: WebviewWindow,
     auth: State<'_, AuthState>,
     settings: State<'_, SettingsState>,
+    copy: State<'_, SharedCopy>,
     path: String,
     create: bool,
 ) -> Result<Settings, FolderError> {
@@ -198,12 +233,19 @@ pub async fn notes_folder_choose(
     if folder.is_root() {
         return Err(FolderError::InvalidName);
     }
+    let carry = send_before_leaving(&auth, &settings, &copy).await?;
     if create {
         files_client(&auth).await?.mkcol(&folder).await?;
     }
     let updated = settings
         .update(|s| s.notes_folder = Some(folder.segments().join("/")))
         .map_err(|_| FolderError::Settings)?;
+    if carry {
+        let (_, source) = notes_folder(&auth, &settings).await?;
+        copy.change(|c| c.belongs_to(&source))
+            .await
+            .map_err(|_| FolderError::Settings)?;
+    }
     if window.label() != crate::MAIN_WINDOW {
         account_changed(window.app_handle());
     }
@@ -255,7 +297,7 @@ pub async fn logout(
     app: AppHandle,
     state: State<'_, AuthState>,
     settings: State<'_, SettingsState>,
-    copy: State<'_, CopyState>,
+    copy: State<'_, SharedCopy>,
     erase_local_copy: bool,
 ) -> Result<(), LoginError> {
     match auth::logout(&state).await {
@@ -272,10 +314,9 @@ pub async fn logout(
     erased
 }
 
-async fn erase_account(settings: &SettingsState, copy: &CopyState) -> Result<(), LoginError> {
-    // A download still running fails now that the access is revoked, and lets
-    // go of the copy.
-    copy.0.lock().await.erase().map_err(|_| LoginError::Disk)?;
+async fn erase_account(settings: &SettingsState, copy: &SharedCopy) -> Result<(), LoginError> {
+    // An exchange still running fails now that the access is revoked.
+    copy.erase().await.map_err(|_| LoginError::Disk)?;
     settings
         .update(Settings::forget_account)
         .map(|_| ())
@@ -326,9 +367,6 @@ pub fn clipboard_copy_text(state: State<'_, ClipboardState>, text: String) -> Re
     state.copy(&text).map_err(|e| e.to_string())
 }
 
-/// The local copy of this run; one download at a time.
-pub struct CopyState(pub tokio::sync::Mutex<LocalCopy>);
-
 /// What the download can report. No path, no title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind")]
@@ -340,6 +378,10 @@ pub enum SyncError {
     Unauthorized,
     /// docs/05: the notes folder was renamed or deleted in the Nextcloud.
     FolderNotFound,
+    /// docs/14, section 4: a newer DoNote changed the folder.
+    NewerFormat,
+    /// There are changes waiting for another account or folder.
+    OtherFolder,
     Disk,
     Unexpected,
 }
@@ -350,8 +392,19 @@ impl From<DavError> for SyncError {
             DavError::NoConnection => Self::NoConnection,
             DavError::InvalidCertificate => Self::InvalidCertificate,
             DavError::Unauthorized => Self::Unauthorized,
-            DavError::NotFound => Self::FolderNotFound,
+            DavError::NotFound | DavError::ParentNotFound => Self::FolderNotFound,
             _ => Self::Unexpected,
+        }
+    }
+}
+
+impl From<DownloadError> for SyncError {
+    fn from(e: DownloadError) -> Self {
+        match e {
+            DownloadError::Remote(e) => e.into(),
+            DownloadError::NewerFormat => Self::NewerFormat,
+            DownloadError::OtherFolder => Self::OtherFolder,
+            DownloadError::Disk => Self::Disk,
         }
     }
 }
@@ -367,41 +420,129 @@ pub struct DownloadResult {
 /// Notebooks and notes of the local copy, at once and without network
 /// (docs/03, "Abrir o app", step 2).
 #[tauri::command]
-pub async fn notes_list(copy: State<'_, CopyState>) -> Result<Listing, ()> {
-    Ok(copy.0.lock().await.list())
+pub async fn notes_list(copy: State<'_, SharedCopy>) -> Result<Listing, ()> {
+    Ok(copy.copy().list())
 }
 
-/// Brings the notes folder into the local copy (docs/03, steps 3 and 4),
-/// sending "Baixando N de M notas…" progress on `on_progress`.
+/// The text of a note, from the local copy. The error says nothing else.
 #[tauri::command]
-pub async fn notes_download(
-    auth: State<'_, AuthState>,
-    settings: State<'_, SettingsState>,
-    copy: State<'_, CopyState>,
-    on_progress: Channel<Progress>,
-) -> Result<DownloadResult, SyncError> {
+pub async fn note_open(copy: State<'_, SharedCopy>, path: String) -> Result<String, ()> {
+    copy.copy().note_body(&path).map_err(|_| ())
+}
+
+/// The Nextcloud folder of the current settings, and what identifies it in the
+/// local copy.
+async fn notes_folder(
+    auth: &AuthState,
+    settings: &SettingsState,
+) -> Result<(Client, String), SyncError> {
     let credentials = auth.credentials().ok_or(SyncError::NotLoggedIn)?;
     let folder = settings.get().notes_folder.ok_or(SyncError::NoFolder)?;
-    let folder_path = DavPath::parse(&folder).map_err(|_| SyncError::NoFolder)?;
+    let path = DavPath::parse(&folder).map_err(|_| SyncError::NoFolder)?;
     let source = format!(
         "{}/{}/{}",
         credentials.server, credentials.login_name, folder
     );
-    let client = Client::connect(net::client(), &credentials, &folder_path).await?;
-    let copy = copy.0.lock().await;
-    let summary = download::download_all(&client, &copy, &source, |p| {
-        let _ = on_progress.send(p);
-    })
-    .await
-    .map_err(|e| match e {
-        DownloadError::Remote(e) => e.into(),
-        DownloadError::Disk => SyncError::Disk,
-    })?;
+    let client = Client::connect(net::client(), &credentials, &path).await?;
+    Ok((client, source))
+}
+
+/// Sends what changed here, then brings what changed in the Nextcloud
+/// (docs/03, "Abrir e carregar"), with "Baixando N de M notas…" progress on
+/// `on_progress`.
+#[tauri::command]
+pub async fn notes_sync(
+    auth: State<'_, AuthState>,
+    settings: State<'_, SettingsState>,
+    copy: State<'_, SharedCopy>,
+    on_progress: Channel<Progress>,
+) -> Result<DownloadResult, SyncError> {
+    let (client, source) = notes_folder(&auth, &settings).await?;
+    let summary = copy
+        .exchange(&client, &source, |p| {
+            let _ = on_progress.send(p);
+        })
+        .await?;
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
     Ok(DownloadResult {
         downloaded: count(summary.downloaded),
         removed: count(summary.removed),
     })
+}
+
+/// A notebook after a change: where it is now, and the list as it became.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+pub struct NotebookChange {
+    pub path: String,
+    pub listing: Listing,
+}
+
+async fn change_notebooks(
+    copy: &SharedCopy,
+    change: impl FnOnce(&LocalCopy) -> Result<String, NotebookError>,
+) -> Result<NotebookChange, NotebookError> {
+    copy.change(|c| {
+        let path = change(c)?;
+        Ok(NotebookChange {
+            path,
+            listing: c.list(),
+        })
+    })
+    .await
+}
+
+/// These change only the local copy; `notes_sync` sends (docs/03, "Salvar").
+#[tauri::command]
+pub async fn notebook_create(
+    copy: State<'_, SharedCopy>,
+    parent: String,
+    name: String,
+) -> Result<NotebookChange, NotebookError> {
+    change_notebooks(&copy, |c| c.create_notebook(&parent, &name)).await
+}
+
+#[tauri::command]
+pub async fn notebook_rename(
+    copy: State<'_, SharedCopy>,
+    path: String,
+    name: String,
+) -> Result<NotebookChange, NotebookError> {
+    let (parent, _) = notebooks::split(&path);
+    change_notebooks(&copy, |c| c.move_notebook(&path, parent, &name, None)).await
+}
+
+/// `order`: the names in `parent` as they were left, when the notebook was
+/// dropped between two others.
+#[tauri::command]
+pub async fn notebook_move(
+    copy: State<'_, SharedCopy>,
+    path: String,
+    parent: String,
+    order: Option<Vec<String>>,
+) -> Result<NotebookChange, NotebookError> {
+    let (_, name) = notebooks::split(&path);
+    change_notebooks(&copy, |c| c.move_notebook(&path, &parent, name, order)).await
+}
+
+/// `at`: now, in the local time of the user (`2026-12-15T17:20:40-03:00`).
+#[tauri::command]
+pub async fn notebook_trash(
+    copy: State<'_, SharedCopy>,
+    path: String,
+    at: String,
+) -> Result<NotebookChange, NotebookError> {
+    // It goes into the notes as it came.
+    let is_date = !at.is_empty()
+        && at
+            .chars()
+            .all(|c| c.is_ascii_digit() || "-:+TZ".contains(c));
+    if !is_date {
+        return Err(NotebookError::Disk);
+    }
+    change_notebooks(&copy, |c| {
+        c.trash_notebook(&path, &at).map(|()| path.clone())
+    })
+    .await
 }
 
 /// The commands of the shipped app.
@@ -424,7 +565,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         folders_list,
         notes_folder_choose,
         notes_list,
-        notes_download
+        note_open,
+        notes_sync,
+        notebook_create,
+        notebook_rename,
+        notebook_move,
+        notebook_trash
     ])
 }
 
@@ -465,9 +611,9 @@ mod tests {
             .unwrap();
         let local = LocalCopy::open(dir.join("notas")).unwrap();
         local.write("Casa/Reforma.md", b"pintar").unwrap();
-        let copy = CopyState(tokio::sync::Mutex::new(local));
+        let copy = SharedCopy::new(local);
         erase_account(&settings, &copy).await.unwrap();
-        assert!(!copy.0.lock().await.exists("Casa/Reforma.md"));
+        assert!(!copy.copy().exists("Casa/Reforma.md"));
         assert_eq!(settings.get(), Settings::default());
         std::fs::remove_dir_all(dir).unwrap();
     }

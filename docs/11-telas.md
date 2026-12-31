@@ -69,6 +69,7 @@ Fora de uso desde a D65 (22/12/2026): não havia mais cofre. A imagem fica em `d
 ### App-13 Tela principal, tema claro
 - **Regiões:** barra lateral, lista do caderno "DoNote", editor com a nota "Ideias para o DoNote", barra de status "Salvo".
 - **Barra lateral, de cima para baixo:** faixa dos botões da janela (só macOS); "Nova nota ⌘N"; "Buscar ⌘K" (abre a paleta); Todas as notas, Tarefas (com "1 vencida" em âmbar quando houver), Lixeira; "Cadernos" com "+" (novo caderno); árvore; "Tags" (até 12 visíveis; mais que isso, "Ver todas as tags"); rodapé com servidor, pasta e botão de configurações (o botão de trancar da imagem saiu com a D65).
+- **Por entrega (D77):** Buscar e Tags aparecem na v0.4, anexos na v0.5, Tarefas, prazo e lembrete na v0.8, histórico na v0.9. Antes disso, o botão, a seção ou o item não aparece.
 - **Editor:** mostra a linha "## Atalhos" em edição (marcadores visíveis) e uma imagem anexada.
 
 ### App-14 Tela principal, tema escuro

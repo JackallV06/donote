@@ -4,8 +4,9 @@
 //! Notebooks and notes are walked with PROPFIND (`Depth: 1`, folder by
 //! folder); a note whose ETag matches the local copy is not downloaded again;
 //! 8 downloads run at a time. What the DoNote does not recognize stays only in
-//! the Nextcloud (rule 3). A note gone from the Nextcloud leaves the local copy:
-//! in v0.2 nothing is edited here, so nothing unsent can be lost (rule 5).
+//! the Nextcloud (rule 3). A note gone from the Nextcloud leaves the local copy.
+//! Runs only with nothing pending (`push` goes first), so it never undoes or
+//! loses a change made here (rule 5).
 
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -13,8 +14,9 @@ use std::future::Future;
 use futures_util::stream::{self, StreamExt};
 
 use crate::notes::folder::{Kind, kind_of};
+use crate::notes::format::{self, CONTROL_FILE, FolderFormat};
 use crate::store::{LocalCopy, Tracked};
-use crate::webdav::{Client, DavError, DavPath, Depth, Download, Entry};
+use crate::webdav::{Client, DavError, DavPath, Depth, Download, Entry, Put};
 
 /// Downloads at a time (docs/03).
 pub const PARALLEL: usize = 8;
@@ -26,6 +28,8 @@ const SAVE_EVERY: usize = 50;
 pub trait Remote {
     fn list(&self, path: &DavPath) -> impl Future<Output = Result<Vec<Entry>, DavError>>;
     fn fetch(&self, path: &DavPath) -> impl Future<Output = Result<Download, DavError>>;
+    /// Creates a file; one already there is `PreconditionFailed`.
+    fn create(&self, path: &DavPath, body: Vec<u8>) -> impl Future<Output = Result<(), DavError>>;
 }
 
 impl Remote for Client {
@@ -35,6 +39,10 @@ impl Remote for Client {
 
     async fn fetch(&self, path: &DavPath) -> Result<Download, DavError> {
         self.get(path).await
+    }
+
+    async fn create(&self, path: &DavPath, body: Vec<u8>) -> Result<(), DavError> {
+        self.put(path, body, Put::Create).await.map(|_| ())
     }
 }
 
@@ -55,6 +63,11 @@ pub struct Summary {
 #[derive(Debug)]
 pub enum DownloadError {
     Remote(DavError),
+    /// A newer DoNote changed the folder (docs/14, section 4).
+    NewerFormat,
+    /// The copy has changes to send to another folder: it is not emptied
+    /// (rule 5).
+    OtherFolder,
     Disk,
 }
 
@@ -68,32 +81,47 @@ impl From<DavError> for DownloadError {
 struct Walk {
     notes: Vec<RemoteNote>,
     notebooks: BTreeSet<String>,
+    /// The control file, when the folder has one.
+    control: Option<Vec<u8>>,
 }
 
 struct RemoteNote {
     path: DavPath,
     key: String,
     etag: Option<String>,
+    modified: Option<String>,
 }
 
 /// Brings the folder `source` (server, user and folder) into `copy`,
 /// reporting progress as notes arrive. A copy of another folder is emptied
-/// first.
+/// first; a folder a newer DoNote changed is not brought (docs/14, section 4).
 pub async fn download_all(
     remote: &impl Remote,
     copy: &LocalCopy,
     source: &str,
     mut progress: impl FnMut(Progress),
 ) -> Result<Summary, DownloadError> {
-    let Walk { notes, notebooks } = walk(remote).await?;
+    let Walk {
+        notes,
+        notebooks,
+        control,
+    } = walk(remote).await?;
     let mut state = copy.state();
     if state.source.as_deref() != Some(source) {
+        if !state.pending.is_empty() {
+            return Err(DownloadError::OtherFolder);
+        }
         for tracked in std::mem::take(&mut state.files).into_values() {
             copy.remove(&tracked.local)
                 .map_err(|_| DownloadError::Disk)?;
         }
+        state.notebooks.clear();
+        state.order.clear();
         state.source = Some(source.to_string());
+        copy.save_state(&state).map_err(|_| DownloadError::Disk)?;
     }
+    // A folder of a newer version is left alone, and so is what is here of it.
+    check_format(control.as_deref())?;
     state.notebooks = notebooks;
     let mut summary = Summary::default();
     let total = u32::try_from(notes.len()).unwrap_or(u32::MAX);
@@ -103,9 +131,13 @@ pub async fn download_all(
     let seen: BTreeSet<String> = notes.iter().map(|n| n.key.clone()).collect();
     let mut to_fetch = Vec::new();
     for note in notes {
-        let known = state.files.get(&note.key);
+        let known = state.files.get_mut(&note.key);
         let unchanged = note.etag.is_some()
-            && known.is_some_and(|t| t.etag == note.etag && copy.exists(&t.local));
+            && known.is_some_and(|t| {
+                // A copy made by v0.2 has no dates yet.
+                t.modified.clone_from(&note.modified);
+                t.etag == note.etag && copy.exists(&t.local)
+            });
         if unchanged {
             summary.unchanged += 1;
             done += 1;
@@ -127,7 +159,15 @@ pub async fn download_all(
         copy.write(&local, &download.body)
             .map_err(|_| DownloadError::Disk)?;
         let etag = download.etag.map(|e| e.as_str().to_string()).or(note.etag);
-        state.files.insert(note.key, Tracked { local, etag });
+        let modified = note.modified;
+        state.files.insert(
+            note.key,
+            Tracked {
+                local,
+                etag,
+                modified,
+            },
+        );
         summary.downloaded += 1;
         done += 1;
         progress(Progress { done, total });
@@ -153,6 +193,31 @@ pub async fn download_all(
     Ok(summary)
 }
 
+/// Before the first write in the folder: makes sure it says its format, and
+/// refuses one a newer DoNote changed. An existing control file is never
+/// replaced.
+pub async fn ensure_format(remote: &impl Remote) -> Result<(), DownloadError> {
+    let path = DavPath::parse(CONTROL_FILE).map_err(|_| DavError::Unexpected)?;
+    let found = match remote.fetch(&path).await {
+        Ok(download) => download,
+        Err(DavError::NotFound) => match remote.create(&path, format::control_file()).await {
+            Ok(()) => return Ok(()),
+            // Another computer wrote it in the meantime: what it says counts.
+            Err(DavError::PreconditionFailed) => remote.fetch(&path).await?,
+            Err(e) => return Err(e.into()),
+        },
+        Err(e) => return Err(e.into()),
+    };
+    check_format(Some(&found.body))
+}
+
+fn check_format(control: Option<&[u8]>) -> Result<(), DownloadError> {
+    match format::read(control) {
+        FolderFormat::Known(_) => Ok(()),
+        FolderFormat::Newer => Err(DownloadError::NewerFormat),
+    }
+}
+
 /// Every note of the folder, notebook by notebook.
 async fn walk(remote: &impl Remote) -> Result<Walk, DavError> {
     let mut found = Walk::default();
@@ -173,8 +238,15 @@ async fn walk(remote: &impl Remote) -> Result<Walk, DavError> {
                 Kind::Note => found.notes.push(RemoteNote {
                     key: entry.path.segments().join("/"),
                     etag: entry.etag.map(|e| e.as_str().to_string()),
+                    modified: entry.last_modified,
                     path: entry.path,
                 }),
+                Kind::Control => match remote.fetch(&entry.path).await {
+                    Ok(download) => found.control = Some(download.body),
+                    // Deleted since the listing.
+                    Err(DavError::NotFound) => {}
+                    Err(e) => return Err(e),
+                },
                 Kind::Attachments | Kind::Trash | Kind::Unknown => {}
             }
         }
@@ -194,6 +266,9 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         items: BTreeMap<String, (bool, String, Vec<u8>)>,
+        created: RefCell<BTreeMap<String, Vec<u8>>>,
+        /// What another computer creates just before this one.
+        first: Option<Vec<u8>>,
         fetched: RefCell<Vec<String>>,
         fail: Option<DavError>,
     }
@@ -249,11 +324,33 @@ mod tests {
         async fn fetch(&self, path: &DavPath) -> Result<Download, DavError> {
             let key = path.segments().join("/");
             self.fetched.borrow_mut().push(key.clone());
+            if let Some(body) = self.created.borrow().get(&key) {
+                return Ok(Download {
+                    body: body.clone(),
+                    etag: None,
+                });
+            }
             let (_, etag, body) = self.items.get(&key).ok_or(DavError::NotFound)?;
             Ok(Download {
                 body: body.clone(),
                 etag: Etag::new(etag),
             })
+        }
+
+        async fn create(&self, path: &DavPath, body: Vec<u8>) -> Result<(), DavError> {
+            if let Some(e) = self.fail {
+                return Err(e);
+            }
+            let key = path.segments().join("/");
+            let mut created = self.created.borrow_mut();
+            if let Some(other) = &self.first {
+                created.insert(key.clone(), other.clone());
+            }
+            if created.contains_key(&key) || self.items.contains_key(&key) {
+                return Err(DavError::PreconditionFailed);
+            }
+            created.insert(key, body);
+            Ok(())
         }
     }
 
@@ -339,6 +436,89 @@ mod tests {
         assert_eq!(copy.read("Notas/Ideias.md").unwrap(), b"ideias novas");
         assert!(!copy.exists("Bem-vindo.md"));
         std::fs::remove_dir_all(copy.root()).unwrap();
+    }
+
+    #[test]
+    fn a_folder_of_a_newer_version_leaves_the_copy_as_it_is() {
+        let copy = temp_copy("newer");
+        run(&obsidian_like(), &copy);
+        let before = copy.state();
+        let newer = Fake::default()
+            .file(CONTROL_FILE, "f2", r#"{"format_version": 2}"#)
+            .file("Notas.md", "n", "outro formato");
+        let result = tokio_test_block_on(download_all(&newer, &copy, SOURCE, |_| {}));
+        assert!(matches!(result, Err(DownloadError::NewerFormat)));
+        assert_eq!(copy.state(), before);
+        assert_eq!(copy.read("Notas/Ideias.md").unwrap(), b"ideias");
+        assert!(!copy.exists("Notas.md"));
+        std::fs::remove_dir_all(copy.root()).unwrap();
+    }
+
+    #[test]
+    fn a_newer_folder_never_shows_the_notes_of_the_previous_one() {
+        let copy = temp_copy("newer-other");
+        run(&obsidian_like(), &copy);
+        let newer = Fake::default().file(CONTROL_FILE, "f2", r#"{"format_version": 2}"#);
+        let result = tokio_test_block_on(download_all(&newer, &copy, "outra/pasta", |_| {}));
+        assert!(matches!(result, Err(DownloadError::NewerFormat)));
+        assert!(copy.list().notes.is_empty());
+        assert!(copy.list().notebooks.is_empty());
+        std::fs::remove_dir_all(copy.root()).unwrap();
+    }
+
+    #[test]
+    fn a_folder_of_this_version_comes_down_without_the_control_file() {
+        let copy = temp_copy("v1");
+        let mut remote = obsidian_like();
+        remote = remote.file(CONTROL_FILE, "f1", r#"{"format_version": 1}"#);
+        let (summary, _) = run(&remote, &copy);
+        assert_eq!(summary.downloaded, 3);
+        assert!(!copy.exists(CONTROL_FILE));
+        std::fs::remove_dir_all(copy.root()).unwrap();
+    }
+
+    #[test]
+    fn the_first_write_says_the_format_once() {
+        let remote = obsidian_like();
+        tokio_test_block_on(ensure_format(&remote)).unwrap();
+        assert_eq!(
+            remote.created.borrow().get(CONTROL_FILE),
+            Some(&format::control_file())
+        );
+        tokio_test_block_on(ensure_format(&remote)).unwrap();
+        assert_eq!(remote.created.borrow().len(), 1);
+    }
+
+    #[test]
+    fn never_writes_in_a_folder_of_a_newer_version() {
+        let newer = Fake::default().file(CONTROL_FILE, "f2", r#"{"format_version": 2}"#);
+        let result = tokio_test_block_on(ensure_format(&newer));
+        assert!(matches!(result, Err(DownloadError::NewerFormat)));
+        assert!(newer.created.borrow().is_empty());
+    }
+
+    #[test]
+    fn two_computers_writing_first_at_the_same_time() {
+        for (other, ok) in [(1, true), (2, false)] {
+            let remote = Fake {
+                first: Some(format!(r#"{{"format_version": {other}}}"#).into_bytes()),
+                ..Fake::default()
+            };
+            let result = tokio_test_block_on(ensure_format(&remote));
+            assert_eq!(result.is_ok(), ok, "the other computer wrote {other}");
+        }
+    }
+
+    #[test]
+    fn without_connection_the_format_stays_unknown() {
+        let offline = Fake {
+            fail: Some(DavError::NoConnection),
+            ..Fake::default()
+        };
+        assert!(matches!(
+            tokio_test_block_on(ensure_format(&offline)),
+            Err(DownloadError::Remote(DavError::NoConnection))
+        ));
     }
 
     #[test]

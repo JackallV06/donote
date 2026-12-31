@@ -4,6 +4,7 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "./tokens.css";
 @import "./motion.css";
+@import "./components.css";
 
 *,
 *::before,

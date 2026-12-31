@@ -169,6 +169,113 @@ async fn integration_webdav_names_are_encoded() {
     assert_eq!(listing[1].path, odd);
 }
 
+/// The control file of the folder format (docs/14, section 4; D76).
+#[tokio::test]
+async fn integration_sync_folder_format() {
+    use crate::notes::format::{self, CONTROL_FILE};
+    use crate::sync::download::{DownloadError, ensure_format};
+    let folder = fresh_folder(USER, &admin_password()).await;
+    let control = path(CONTROL_FILE);
+    for _ in 0..2 {
+        ensure_format(&folder).await.expect("ensure format");
+        let found = folder.get(&control).await.expect("control file");
+        assert_eq!(found.body, format::control_file());
+    }
+
+    let folder = fresh_folder(USER, &admin_password()).await;
+    let newer = br#"{"format_version": 99}"#.to_vec();
+    folder
+        .put(&control, newer.clone(), Put::Create)
+        .await
+        .expect("newer control file");
+    assert!(matches!(
+        ensure_format(&folder).await,
+        Err(DownloadError::NewerFormat)
+    ));
+    assert_eq!(folder.get(&control).await.expect("still there").body, newer);
+}
+
+/// Story 0.3-02: notebooks changed here arrive in a real Nextcloud, and the
+/// download that follows agrees with them.
+#[tokio::test]
+async fn integration_sync_notebooks() {
+    use crate::store::LocalCopy;
+    use crate::sync::SharedCopy;
+    const SOURCE: &str = "teste";
+    let folder = fresh_folder(USER, &admin_password()).await;
+    for p in ["Pessoal", "Pessoal/Casa", "Projetos", "Trabalho"] {
+        folder.mkcol(&path(p)).await.expect("mkcol");
+    }
+    for p in ["Pessoal/Casa/Reforma.md", "Projetos/a.md"] {
+        folder
+            .put(&path(p), b"texto".to_vec(), Put::Create)
+            .await
+            .expect("note");
+    }
+    let dir = std::env::temp_dir().join(format!("donote-it-notebooks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let copy = SharedCopy::new(LocalCopy::open(&dir).unwrap());
+    copy.exchange(&folder, SOURCE, |_| {}).await.expect("first");
+
+    copy.change(|c| {
+        c.create_notebook("Pessoal", "Viagens").unwrap();
+        c.move_notebook("Projetos", "Pessoal/Viagens", "Projetos", None)
+            .unwrap();
+        c.move_notebook("Pessoal/Viagens", "", "Passeios & mais", None)
+            .unwrap();
+        c.trash_notebook("Pessoal/Casa", "2026-12-31T11:00:00-03:00")
+            .unwrap();
+        c.trash_notebook("Trabalho", "2026-12-31T11:00:00-03:00")
+            .unwrap();
+    })
+    .await;
+    // Another computer takes the name in the meantime.
+    folder.mkcol(&path("Passeios & mais")).await.expect("mkcol");
+    copy.exchange(&folder, SOURCE, |_| {})
+        .await
+        .expect("second");
+    folder
+        .get(&path("Passeios & mais 2/Projetos/a.md"))
+        .await
+        .expect("moved note");
+    let trashed = folder
+        .get(&path(".lixeira/Pessoal/Casa/Reforma.md"))
+        .await
+        .expect("trashed note");
+    assert_eq!(
+        String::from_utf8(trashed.body).unwrap(),
+        "---\ndeleted: 2026-12-31T11:00:00-03:00\n---\ntexto"
+    );
+    let listing = copy.copy().list();
+    assert_eq!(
+        listing.notebooks,
+        [
+            "Passeios & mais",
+            "Passeios & mais 2",
+            "Passeios & mais 2/Projetos",
+            "Pessoal"
+        ]
+    );
+    assert_eq!((listing.notes.len(), listing.pending), (1, 0));
+
+    // A move sent twice (the first answer was lost): 412, as the fake says.
+    let (from, to) = (path("Pessoal"), path("Vida"));
+    folder.rename(&from, &to).await.expect("move");
+    assert_eq!(
+        folder.rename(&from, &to).await,
+        Err(DavError::PreconditionFailed)
+    );
+    assert_eq!(
+        folder.rename(&from, &path("Livre")).await,
+        Err(DavError::NotFound)
+    );
+    assert_eq!(
+        folder.rename(&to, &path("Nada/Vida")).await,
+        Err(DavError::ParentNotFound)
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[tokio::test]
 async fn integration_webdav_unauthorized() {
     let creds = credentials(BASE, USER, &random_password());

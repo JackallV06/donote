@@ -24,6 +24,20 @@ describe("browser guards (D46, Z10, Z12)", () => {
     expect(event.defaultPrevented).toBe(true);
   });
 
+  it("a menu of the app gets the event first, and the browser's still does not open", () => {
+    document.body.innerHTML = "<div data-own-menu><span></span></div>";
+    let stoppedBefore = true;
+    const ours = document.querySelector("[data-own-menu]");
+    ours?.addEventListener("contextmenu", (e) => {
+      stoppedBefore = e.defaultPrevented;
+    });
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    document.querySelector("span")?.dispatchEvent(event);
+    expect(stoppedBefore).toBe(false);
+    expect(event.defaultPrevented).toBe(true);
+    document.body.innerHTML = "";
+  });
+
   it.each([
     ["print (Ctrl+P)", { code: "KeyP", key: "p", ctrlKey: true }],
     ["print (Cmd+P)", { code: "KeyP", key: "p", metaKey: true }],

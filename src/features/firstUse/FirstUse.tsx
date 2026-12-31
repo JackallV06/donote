@@ -5,6 +5,7 @@
  * the card as in docs/13-movimento.md ("Acesso e primeiro uso").
  */
 import { useEffect, useRef, useState, type AnimationEvent, type ComponentType } from "react";
+import { WindowDrag } from "../../components/WindowDrag";
 import { t } from "../../i18n";
 import { ComputerStep } from "./steps/ComputerStep";
 import { FolderStep } from "./steps/FolderStep";
@@ -91,6 +92,7 @@ export function FirstUse({
 
   return (
     <div className={step === "login" ? "ob wide" : "ob"}>
+      <WindowDrag />
       <div
         className="steps"
         role="progressbar"

@@ -11,6 +11,8 @@
 // First user: the download of story 0.2-04 and the list of 0.2-05.
 #![allow(dead_code)]
 
+pub mod notebooks;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
@@ -18,6 +20,11 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
+
+use crate::notes::document::Note;
+use crate::notes::snippet::snippet_of;
+
+use notebooks::Pending;
 
 const STATE_DIR: &str = ".donote";
 const STATE_FILE: &str = "state.json";
@@ -42,6 +49,9 @@ pub struct Tracked {
     pub local: String,
     /// The ETag of the version in the local copy.
     pub etag: Option<String>,
+    /// When the file last changed, as the Nextcloud says it (HTTP date).
+    #[serde(default)]
+    pub modified: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +65,13 @@ pub struct State {
     /// Which folder this is a copy of (server, user and folder).
     #[serde(default)]
     pub source: Option<String>,
+    /// Changes the Nextcloud does not have yet, oldest first.
+    #[serde(default)]
+    pub pending: Vec<Pending>,
+    /// Manual order of the notebooks inside each one (`""` is the top), by
+    /// name; one that is not here comes last. Only of this computer (docs/04).
+    #[serde(default)]
+    pub order: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for State {
@@ -64,6 +81,8 @@ impl Default for State {
             files: BTreeMap::new(),
             notebooks: BTreeSet::new(),
             source: None,
+            pending: Vec::new(),
+            order: BTreeMap::new(),
         }
     }
 }
@@ -126,10 +145,19 @@ pub fn safe_segment(name: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ListedNote {
+    /// Path in the Nextcloud folder: what identifies the note on the screen.
+    pub path: String,
     /// Notebook path in the Nextcloud folder; empty at the root.
     pub notebook: String,
     pub title: String,
     pub tags: Vec<String>,
+    /// The start of the text, without the syntax.
+    pub snippet: String,
+    /// `updated` of the front matter, as written there.
+    pub updated: Option<String>,
+    /// Last change of the file according to the Nextcloud (HTTP date): newer
+    /// than `updated` when another app edited the note.
+    pub modified: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, specta::Type)]
@@ -137,6 +165,10 @@ pub struct ListedNote {
 pub struct Listing {
     pub notebooks: Vec<String>,
     pub notes: Vec<ListedNote>,
+    /// Manual order inside each notebook, by name (`State::order`).
+    pub order: BTreeMap<String, Vec<String>>,
+    /// Changes waiting to be sent.
+    pub pending: u32,
 }
 
 pub struct LocalCopy {
@@ -236,12 +268,16 @@ impl LocalCopy {
                 let (notebook, name) = remote.rsplit_once('/').unwrap_or(("", remote));
                 let title = crate::notes::file_name::title_of(name)?.to_string();
                 let text = self.read(&tracked.local).ok()?;
-                let meta =
-                    crate::notes::document::Note::parse(&String::from_utf8_lossy(&text)).meta();
+                let note = Note::parse(&String::from_utf8_lossy(&text));
+                let meta = note.meta();
                 Some(ListedNote {
+                    path: remote.clone(),
                     notebook: notebook.to_string(),
                     title,
                     tags: meta.tags,
+                    snippet: snippet_of(note.body()),
+                    updated: meta.updated,
+                    modified: tracked.modified.clone(),
                 })
             })
             .collect();
@@ -249,7 +285,20 @@ impl LocalCopy {
         Listing {
             notebooks: state.notebooks.into_iter().collect(),
             notes,
+            order: state.order,
+            pending: u32::try_from(state.pending.len()).unwrap_or(u32::MAX),
         }
+    }
+
+    /// The text of a note of the copy, by its path in the Nextcloud folder,
+    /// without the front matter.
+    pub fn note_body(&self, remote: &str) -> io::Result<String> {
+        let state = self.state();
+        let tracked = state.files.get(remote).ok_or(io::ErrorKind::NotFound)?;
+        let text = self.read(&tracked.local)?;
+        Ok(Note::parse(&String::from_utf8_lossy(&text))
+            .body()
+            .to_string())
     }
 
     /// The state; a missing or unreadable one means "nothing downloaded yet".
@@ -390,6 +439,7 @@ mod tests {
             Tracked {
                 local: "Notas/a.md".into(),
                 etag: Some("\"e1\"".into()),
+                modified: None,
             },
         );
         copy.save_state(&state).unwrap();
@@ -413,10 +463,65 @@ mod tests {
             Tracked {
                 local: first,
                 etag: None,
+                modified: None,
             },
         );
         assert_eq!(state.local_path_for("Notas/a?b.md"), "Notas/a-b 2.md");
         assert_eq!(state.local_path_for("Notas/a:b.md"), "Notas/a-b.md");
+    }
+
+    #[test]
+    fn the_list_and_the_text_of_a_note() {
+        let root = temp_root("list");
+        let copy = LocalCopy::open(&root).unwrap();
+        copy.write(
+            "Casa/Reforma- 1.md",
+            b"---\nupdated: 2026-12-15T17:20:40-03:00\n---\n# Sala\n\nPintar de **branco**.\n",
+        )
+        .unwrap();
+        copy.write("Casa/solta.md", b"fora do estado").unwrap();
+        let mut state = State::default();
+        state.files.insert(
+            "Casa/Reforma: 1.md".into(),
+            Tracked {
+                local: "Casa/Reforma- 1.md".into(),
+                etag: None,
+                modified: Some("Wed, 16 Dec 2026 17:00:00 GMT".into()),
+            },
+        );
+        copy.save_state(&state).unwrap();
+        assert_eq!(
+            copy.list().notes,
+            [ListedNote {
+                path: "Casa/Reforma: 1.md".into(),
+                notebook: "Casa".into(),
+                title: "Reforma: 1".into(),
+                tags: vec![],
+                snippet: "Sala Pintar de branco.".into(),
+                updated: Some("2026-12-15T17:20:40-03:00".into()),
+                modified: Some("Wed, 16 Dec 2026 17:00:00 GMT".into()),
+            }]
+        );
+        assert_eq!(
+            copy.note_body("Casa/Reforma: 1.md").unwrap(),
+            "# Sala\n\nPintar de **branco**.\n"
+        );
+        // Only notes of the state: the screen cannot ask for any file.
+        for bad in ["Casa/solta.md", "../settings.json", ".donote/state.json"] {
+            assert!(copy.note_body(bad).is_err(), "{bad}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_state_from_the_previous_version_still_opens() {
+        let root = temp_root("state-0.2");
+        let copy = LocalCopy::open(&root).unwrap();
+        let old = br#"{"v":1,"files":{"a.md":{"local":"a.md","etag":"e1"}},"notebooks":["Casa"],"source":"x"}"#;
+        write_atomic(&root.join(STATE_DIR).join(STATE_FILE), old).unwrap();
+        assert_eq!(copy.state().files["a.md"].modified, None);
+        assert!(copy.state().notebooks.contains("Casa"));
+        fs::remove_dir_all(root).unwrap();
     }
 
     /// Child side of the crash test: keeps replacing one file until killed.
@@ -455,7 +560,13 @@ mod tests {
                 .stderr(std::process::Stdio::null())
                 .spawn()
                 .unwrap();
-            std::thread::sleep(std::time::Duration::from_millis(400 + 150 * round));
+            // A busy machine takes a while to start it; only then does the
+            // moment of the crash count.
+            let started = std::time::Instant::now();
+            while !copy.exists("Notas/vivo.md") && started.elapsed().as_secs() < 30 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100 + 150 * round));
             child.kill().unwrap();
             child.wait().unwrap();
             let copy = LocalCopy::open(&root).unwrap();

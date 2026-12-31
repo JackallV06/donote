@@ -7,7 +7,7 @@ Regras para numerar, registrar e publicar cada atualização do DoNote, do forma
 | Item | Onde fica | Formato | Quem muda |
 |---|---|---|---|
 | App | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json` (sempre iguais) | SemVer `MAJOR.MINOR.PATCH` | Claude Code, no fim de cada entrega ou correção |
-| Formato da pasta das notas | `format_version` num arquivo de controle na pasta das notas [nome e formato a definir na v0.3, antes da primeira gravação na pasta; a v0.2 só lê] | Inteiro (1, 2, 3…) | Só com migração testada e aprovação do dono (seção 4) |
+| Formato da pasta das notas | `format_version` em `.donote.json`, na raiz da pasta das notas (D76) | Inteiro (1, 2, 3…) | Só com migração testada e aprovação do dono (seção 4) |
 | Cópia local | `"v"` no arquivo de estado da cópia local (ETags e pendências) | Inteiro | Quando o formato mudar; o app lê a versão anterior ou baixa a pasta de novo |
 | Configurações locais | `"v"` em `settings.json`, na pasta de configurações do app (D71) | Inteiro | Quando uma chave mudar de nome ou de tipo; migração na abertura |
 | Diretrizes (`CLAUDE.md` e `docs/`) | Seção 10 deste documento | `MAJOR.MINOR` | Quem alterar as diretrizes |
@@ -42,10 +42,11 @@ O DoNote segue o Versionamento Semântico 2.0.0.
 
 A pasta das notas é compartilhada pelos dois computadores (e pode ser aberta no Obsidian), que podem estar com versões diferentes do app. Por isso o formato muda devagar e sempre com aviso.
 
+- O número fica em `.donote.json`, criado antes da primeira gravação (D76). Pasta sem o arquivo está no formato 1. Arquivo que o app não consegue ler conta como formato mais novo.
 - Cada versão do app declara a faixa de `format_version` que lê (por exemplo, 1 a 2) e a que grava.
 - Campo novo e opcional no front matter não muda `format_version`: versões antigas preservam campos desconhecidos (`04-armazenamento-e-seguranca.md`).
 - `format_version` sobe só quando uma versão antiga, lendo a pasta nova, perderia dado ou interpretaria errado. Depois da v1, isso é MAJOR.
-- Pasta com `format_version` maior que o suportado: o app mostra a cópia local só para leitura e o texto de "Pasta de versão mais nova" (`07-ux.md`). Nunca grava nela.
+- Pasta com `format_version` maior que o suportado: o app para de baixar e de enviar, mostra a cópia local só para leitura e o texto de "Pasta de versão mais nova" (`07-ux.md`). Nunca grava nela.
 - Migração: roda ao abrir o app e só com confirmação do dono (D49), num diálogo que avisa que versões antigas do DoNote deixam de salvar na pasta e pede para atualizar os dois computadores [texto a definir com o dono]. Com "Agora não", o app abre só para leitura. A migração grava arquivo por arquivo com `If-Match`, atualiza o `format_version` por último e pode ser retomada se cair no meio.
 - Cada `format_version` já publicado tem uma pasta de exemplo em `tests/fixtures/pasta-v<N>/`. O teste de migração abre todos eles com a versão atual.
 - Antes de publicar uma versão que migra a pasta, a nota da versão (seção 6) diz, na primeira linha, que os dois computadores precisam ser atualizados antes de abrir o app.
@@ -134,8 +135,9 @@ Na v1 não há atualização automática nem verificação de versão nova (D50)
 | `keyring` / `secrecy` / `zeroize` | =4.2.0 (modo `v1`) / =0.10.3 / =1.9.2 | v0.1 (0.1-05) |
 | `quick-xml` / `percent-encoding` | =0.42.0 (pré-1.0, fixada) / 2.3 | v0.1 (0.1-06) |
 | `windows` / `objc2-app-kit` | =0.62.2 / =0.3.2 (as mesmas do Tauri) | v0.1 (0.1-03) |
-| CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 | v0.1 (0.1-09) |
+| CodeMirror | `@codemirror/view` 6.44 / `state` 6.7 / `language` 6.13 / `lang-markdown` 6.5 / `commands` 6.11 / `language-data` 6.5 | v0.1 (0.1-09) e v0.3 (0.3-03) |
 | Lucide (`lucide-react`) / Radix (`@radix-ui/react-alert-dialog`) | 1.95 / 1.2 | v0.2 (0.2-02) |
+| TanStack Virtual (`@tanstack/react-virtual`) / Zustand / `@radix-ui/react-dialog` / `@radix-ui/react-context-menu` | 3.15 / 5.1 / 1.3 / 2.5 | v0.3 (0.3-01 e 0.3-02) |
 | `uuid` / `yaml-rust2` / `futures-util` | 1 (v4) / 0.13 / 0.3 | v0.2 (0.2-03 e 0.2-04) |
 | `tantivy` | | v0.4 |
 | Nextcloud mínimo | 35 (servidor do dono: 35.0.4) | 15/12/2026, informado pelo dono |
@@ -165,3 +167,6 @@ As diretrizes também têm versão, para o Claude Code saber se o que leu numa s
 | 3.2 | 23/12/2026 | Início da v0.2: textos novos de Acesso-01 e Acesso-02 aprovados pelo dono; primeiro uso com 5 passos até a v0.6; configurações em `settings.json` do núcleo (D71); textos novos de Acesso-02, Acesso-04 e Acesso-05 e login em janela própria (D72), aprovados pelo dono |
 | 3.3 | 30/12/2026 | Janela de configurações da v0.2: textos sem o cofre, só a seção Conta, "Trocar pasta…" e a caixa para apagar a cópia local ao sair da conta (D74); título da janela sempre "DoNote" (D75); assinatura local do app no macOS e como abrir pela primeira vez no macOS 15 |
 | 3.4 | 31/12/2026 | Fechamento da v0.2 (demonstração no Mac aprovada pelo dono); definição do `format_version` passa para a v0.3, antes da primeira gravação na pasta |
+| 3.5 | 31/12/2026 | Início da v0.3: `format_version` em `.donote.json` (D76), com a história 0.3-00; o que ainda não funciona fica escondido na tela principal (D77) |
+| 3.6 | 31/12/2026 | Lacunas da tela principal (D78, aprovada pelo dono) e dos cadernos (D79, aprovada pelo dono, menos o item f): ordem manual dos cadernos na cópia local, não nas configurações; envio das mudanças por uma fila (`03-arquitetura.md`) |
+| 3.7 | 31/12/2026 | Links entre notas em `02-funcionalidades.md` corrigidos para `[[Título]]`, como na D69 (o texto antigo usava `note:<id>`); prévia completa da nota em `03-arquitetura.md`; D80 proposta |

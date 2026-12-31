@@ -21,6 +21,9 @@
 .cm-editor .cm-scroller {
   font-family: inherit;
 }
+.cm-editor .cm-line {
+  padding: 0;
+}
 
 /* CodeMirror puts two invisible 1 em images around hidden syntax, for the
    cursor. On the baseline they stick out of tight lines (title 1, 1.2) and
@@ -66,22 +69,220 @@
 .cm-editor .cm-md-strong {
   font-weight: 700;
 }
-.cm-editor .cm-md-bullet {
-  color: var(--text-muted);
+.cm-editor .cm-md-strike {
+  text-decoration: line-through;
+}
+.cm-editor .cm-md-code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  line-height: 1;
 }
 
-/* 14 px box from Comp-23 (.cbx), centered on the text without growing the line. */
+/* Links. To a note: no underline, a soft border below (Comp-23). */
+.cm-editor .cm-md-link {
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.cm-editor .cm-md-note-link {
+  border-bottom: 1.5px solid var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cm-editor .cm-md-missing {
+  border-bottom: 0;
+  color: var(--danger);
+  font-weight: inherit;
+  text-decoration: underline dashed;
+  cursor: text;
+}
+
+/* Lists: the depth is a padding of the line, and the mark hangs in it. */
+.cm-editor .cm-line.cm-md-list,
+.cm-editor .cm-line.cm-md-quote {
+  padding-left: calc(var(--quote, 0px) + var(--depth, 0) * 24px);
+}
+.cm-md-list-1 {
+  --depth: 1;
+}
+.cm-md-list-2 {
+  --depth: 2;
+}
+.cm-md-list-3 {
+  --depth: 3;
+}
+.cm-md-list-4 {
+  --depth: 4;
+}
+.cm-md-list-5 {
+  --depth: 5;
+}
+.cm-md-list-6 {
+  --depth: 6;
+}
+.cm-md-list-7 {
+  --depth: 7;
+}
+.cm-md-list-8 {
+  --depth: 8;
+}
+.cm-editor .cm-md-list-first {
+  text-indent: -24px;
+}
+.cm-editor .cm-md-bullet,
+.cm-editor .cm-md-list-mark {
+  display: inline-block;
+  min-width: 24px;
+  text-indent: 0;
+}
+.cm-editor .cm-md-bullet {
+  font-size: 1.3em;
+  line-height: 1;
+  min-width: 24px;
+}
+
+/* 17 px box from Comp-23 (.tk), centered on the text without growing the line. */
 .cm-editor .cm-md-task {
+  position: relative;
   box-sizing: border-box;
   display: inline-block;
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
+  margin-right: 7px;
   border: 1.5px solid var(--text-muted);
   border-radius: 4px;
-  vertical-align: -1px;
+  text-indent: 0;
+  vertical-align: -3px;
   cursor: pointer;
 }
 .cm-editor .cm-md-task-done {
   background: var(--accent);
   border-color: var(--accent);
+}
+.cm-editor .cm-md-task-done::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--bg-editor);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.cm-editor .cm-md-done {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+.cm-editor .cm-md-quote {
+  --quote: 18px;
+  border-left: 3px solid var(--border-strong);
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.cm-editor .cm-md-rule {
+  background: linear-gradient(var(--border-strong), var(--border-strong)) center / 100% 1px
+    no-repeat;
+}
+
+/* Blocks of code: the opening fence is the bar with the language and
+   "Copiar", the closing one is the space at the end. Each has the same height
+   with and without its markers. */
+.cm-editor .cm-line.cm-md-code-head,
+.cm-editor .cm-line.cm-md-code-line,
+.cm-editor .cm-line.cm-md-code-end {
+  padding: 0 14px;
+  background: var(--code-bg);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.cm-editor .cm-line.cm-md-code-head {
+  position: relative;
+  box-sizing: border-box;
+  height: 32px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 10px 10px 0 0;
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 31px;
+}
+.cm-editor .cm-line.cm-md-code-first {
+  padding-top: 12px;
+}
+.cm-editor .cm-line.cm-md-code-end {
+  height: 21.6px;
+  border-radius: 0 0 10px 10px;
+}
+.cm-editor .cm-md-copy {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  height: 24px;
+  line-height: 1;
+}
+.cm-editor .cm-md-keyword {
+  color: var(--accent-text);
+}
+.cm-editor .cm-md-comment {
+  color: var(--text-muted);
+}
+
+/* Tables: 39 px for the header and 44 for each row, drawn or as text
+   (tables.ts repeats these two numbers). */
+.cm-editor .cm-md-table {
+  overflow-x: auto;
+  font-size: 16px;
+  line-height: 27px;
+  white-space: nowrap;
+}
+.cm-editor .cm-md-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.cm-editor .cm-md-table th {
+  box-sizing: border-box;
+  height: 39px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-strong);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: left;
+}
+.cm-editor .cm-md-table td {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.cm-editor .cm-md-table .cm-md-right {
+  text-align: right;
+}
+.cm-editor .cm-md-table .cm-md-center {
+  text-align: center;
+}
+.cm-editor .cm-line.cm-md-table-head {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.cm-editor .cm-line.cm-md-table-dashes {
+  color: var(--text-subtle);
+  font-size: 12px;
+  line-height: 17px;
+}
+.cm-editor .cm-line.cm-md-table-row {
+  padding-top: 8px;
+  padding-bottom: 9px;
+  font-size: 16px;
+  line-height: 27px;
 }

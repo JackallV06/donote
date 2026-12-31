@@ -31,7 +31,7 @@
 - Árvore com profundidade livre. A interface recua cada nível em 16 px e corta nomes longos com reticências.
 - Criar, renomear, mover (arrastando ou por "Mover para…") e excluir.
 - Excluir caderno com notas: o diálogo diz quantas notas e subcadernos vão para a lixeira e pede confirmação.
-- Ordem alfabética por padrão; o usuário pode reordenar arrastando (campo `order`).
+- Ordem alfabética por padrão; o usuário pode reordenar arrastando. A ordem vale só neste computador e fica na cópia local (D79).
 - Uma pasta nova nasce com um caderno "Notas". Nenhuma nota fica sem caderno: nota criada fora de um caderno vai para "Notas".
 - A contagem ao lado do nome ignora notas na lixeira.
 
@@ -42,7 +42,7 @@
 - Ordenação da lista: alteração mais recente (padrão), data de criação ou título.
 - Duplicar, mover para outro caderno, copiar link interno.
 - Markdown: CommonMark com extensões GFM (tabelas, listas de tarefas, tachado, links automáticos), blocos de código com destaque de sintaxe e citações.
-- Links entre notas: ao digitar `[[`, abre uma busca de notas; a escolha insere `[Título](note:<id>)`. Clicar no link abre a nota. Se a nota de destino for renomeada, o link continua funcionando (aponta para o id).
+- Links entre notas: ao digitar `[[`, abre uma busca de notas; a escolha insere `[[Título]]`, como no Obsidian (D69). Clicar no link abre a nota. Se a nota de destino for renomeada, o DoNote atualiza os links que apontam para ela.
 - Modo leitura (⌘E / Ctrl+E): esconde toda a sintaxe e bloqueia a edição.
 
 ## Tags

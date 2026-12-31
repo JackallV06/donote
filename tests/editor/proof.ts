@@ -9,14 +9,37 @@ import { createEditor } from "../../src/editor/createEditor";
 
 export const SAMPLE = [
   "# Título 1",
-  "Parágrafo com *ênfase*, **negrito** e texto comum.",
+  "Parágrafo com *ênfase*, **negrito**, ~~tachado~~, `código` e texto comum.",
   "## Título 2",
+  "Um [link externo](https://a.com), [[Plano]], [[Sumiu]] e \\* só.",
   "- item da lista",
   "- outro item",
+  "  - item de dentro",
+  "    - mais dentro",
   "### Título 3",
   "- [ ] tarefa aberta",
   "- [x] tarefa feita",
+  "  - [ ] de dentro",
+  "",
   "1. primeiro passo",
+  "2. segundo passo",
+  "",
+  "> A melhor nota é a que você encontra de novo.",
+  "> *De novo.*",
+  "",
+  "```rust",
+  "let nota = copia.ler(&arquivo)?;",
+  "// só na memória",
+  "```",
+  "",
+  "| Conta | Vencimento | Valor |",
+  "| --- | --- | ---: |",
+  "| **Condomínio** | dia 10 | R$ 820,00 |",
+  "| Internet | `dia 15` | R$ 119,90 |",
+  "",
+  "---",
+  "",
+  "#### Título 4",
   "Última linha de texto.",
   "",
 ].join("\n");
@@ -38,6 +61,17 @@ if (!parent) throw new Error("missing #editor");
 declare global {
   interface Window {
     donoteEditor: ReturnType<typeof createEditor>;
+    /** What the editor asked the app to open or copy. */
+    opened: string[];
   }
 }
-window.donoteEditor = createEditor(parent, doc);
+window.opened = [];
+window.donoteEditor = createEditor(parent, doc, {
+  readOnly: params.has("reading"),
+  label: "Prova",
+  host: {
+    noteExists: (target) => target !== "Sumiu",
+    openNote: (target) => void window.opened.push(target),
+    copy: (text) => void window.opened.push(text),
+  },
+});
