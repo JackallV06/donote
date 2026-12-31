@@ -4,6 +4,8 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 
 ## [Não publicado]
 
+## [0.2.0] - 2026-12-31
+
 ### Novidades
 - Primeiro uso: boas-vindas, tipo de computador, endereço do Nextcloud, login e escolha da pasta das notas, em 5 passos. O login abre numa janela do DoNote; "Abrir no navegador" usa o navegador do sistema, com aviso antes.
 - Com "Lembrar o login", o app reabre já conectado.
@@ -18,6 +20,14 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 - O app avisa antes de usar uma pasta compartilhada com outras pessoas.
 - "Sair da conta" cancela o acesso no Nextcloud e pode apagar também as notas guardadas neste computador (a caixa vem desmarcada). As notas do Nextcloud não mudam.
 - Desligar "Lembrar o login" tira a senha de aplicativo do computador na hora.
+
+### Correções
+- No Mac, o app baixado leva uma assinatura local, para não aparecer como "danificado". Na primeira abertura, o Mac ainda bloqueia: Ajustes do Sistema, Privacidade e Segurança, "Abrir Mesmo Assim".
+- Duas fontes do app não carregavam na versão instalada.
+
+### Para o dono
+- Atualize os dois computadores antes de abrir o app: não.
+- Teste: demonstração no Mac aprovada em 31/12/2026. Esta versão só lê as notas; escrever chega na v0.3. Continue usando uma pasta de teste.
 
 ## [0.1.0] - 2026-12-23
 

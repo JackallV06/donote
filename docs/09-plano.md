@@ -156,6 +156,8 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
 
 **Fora desta entrega.** Editar notas; importação.
 
+**Situação.** Fechada em 31/12/2026 como versão 0.2.0. Demonstração no Mac aprovada pelo dono, com o teste adiado da v0.1 (D70).
+
 **Demonstração.** O dono instala no Mac, entra no Nextcloud, escolhe uma pasta de teste com algumas notas, desliga o Wi-Fi, fecha e abre o app e vê as notas.
 
 **Pronto quando.** Primeiro uso concluído pelo dono em até 5 minutos; a cópia local abre sem internet.
