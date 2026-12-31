@@ -43,8 +43,12 @@ const TASK_BOX = /^\[[ xX]\]$/;
  */
 const CHECKED = /x/i;
 
-/** Line numbers touched by the selection: there the syntax shows. */
+/**
+ * Line numbers touched by the selection: there the syntax shows. None in a
+ * note that cannot be edited.
+ */
 export function activeLines(state: EditorState): Set<number> {
+  if (state.readOnly) return new Set();
   const lineSpan = (from: number, to: number) => {
     const first = state.doc.lineAt(from).number;
     const last = state.doc.lineAt(to).number;
@@ -179,7 +183,7 @@ export function previewDecorations(
 const toggleTaskOnClick = EditorView.domEventHandlers({
   mousedown(event, view) {
     const target = event.target as HTMLElement;
-    if (!target.classList.contains("cm-md-task")) return false;
+    if (!target.classList.contains("cm-md-task") || view.state.readOnly) return false;
     const pos = view.posAtDOM(target);
     const box = view.state.sliceDoc(pos, pos + TASK_BOX_LENGTH);
     if (!TASK_BOX.test(box)) return false;

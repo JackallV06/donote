@@ -172,6 +172,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
   Aceite: o DoNote nunca grava numa pasta de formato mais novo nem troca um `.donote.json` existente; pasta de exemplo em `tests/fixtures/pasta-v1/`.
 - **0.3-01 Tela principal.** Sem o que ainda não funciona (D77). `App-13` e `App-14`: barra lateral, lista e editor, regras de espaço (`06-ui.md`, seção 1), tema claro e escuro seguindo o sistema, barra de status.
   Aceite: confere com as imagens; a lista sai do layout e vira camada quando falta espaço; lista visível em até 3 s com 1.000 notas de teste.
+  Feito em 31/12/2026, com a nota aberta só para leitura até a 0.3-04 (nada do que se digitasse seria guardado). Falta conferir no Mac e no Windows.
 - **0.3-02 Cadernos.** Criar, renomear, mover (menu "Mover para…" e arrastar), excluir com notas (diálogo de `Comp-25`), reordenar, contagem; teclado no padrão Tree View. Cadernos são pastas (MOVE e MKCOL no WebDAV).
   Aceite: excluir caderno com notas leva tudo para a lixeira e diz quantas; navegação completa pelo teclado.
 - **0.3-03 Notas e editor.** Criar (⌘N), título (renomeia o arquivo), prévia ao vivo com todos os elementos de `Comp-23` menos anexos, partindo da prova 0.1-09, modo leitura (⌘E), duplicar, copiar link, ordenação da lista.

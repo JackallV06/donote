@@ -10,7 +10,16 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { livePreview } from "./livePreview";
 import "./editor.css";
 
-export function createEditor(parent: HTMLElement, doc: string): EditorView {
+/** What the CSP accepts for the styles CodeMirror adds to the page. */
+function styleNonce(): string {
+  return document.querySelector("style")?.nonce ?? "";
+}
+
+export function createEditor(
+  parent: HTMLElement,
+  doc: string,
+  { readOnly = false, label = "" }: { readOnly?: boolean; label?: string } = {},
+): EditorView {
   return new EditorView({
     parent,
     state: EditorState.create({
@@ -22,6 +31,9 @@ export function createEditor(parent: HTMLElement, doc: string): EditorView {
         markdown({ base: markdownLanguage }),
         EditorView.lineWrapping,
         livePreview,
+        EditorView.cspNonce.of(styleNonce()),
+        EditorView.contentAttributes.of({ "aria-label": label }),
+        readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
       ],
     }),
   });

@@ -275,7 +275,8 @@ pub async fn logout(
 async fn erase_account(settings: &SettingsState, copy: &CopyState) -> Result<(), LoginError> {
     // A download still running fails now that the access is revoked, and lets
     // go of the copy.
-    copy.0.lock().await.erase().map_err(|_| LoginError::Disk)?;
+    let _changing = copy.changing.lock().await;
+    copy.copy.erase().map_err(|_| LoginError::Disk)?;
     settings
         .update(Settings::forget_account)
         .map(|_| ())
@@ -326,8 +327,22 @@ pub fn clipboard_copy_text(state: State<'_, ClipboardState>, text: String) -> Re
     state.copy(&text).map_err(|e| e.to_string())
 }
 
-/// The local copy of this run; one download at a time.
-pub struct CopyState(pub tokio::sync::Mutex<LocalCopy>);
+/// The local copy of this run. Reading needs no lock, since every write is
+/// atomic: the list and the notes open while a download runs. What changes the
+/// copy takes `changing` first, one at a time.
+pub struct CopyState {
+    copy: LocalCopy,
+    changing: tokio::sync::Mutex<()>,
+}
+
+impl CopyState {
+    pub fn new(copy: LocalCopy) -> Self {
+        Self {
+            copy,
+            changing: tokio::sync::Mutex::new(()),
+        }
+    }
+}
 
 /// What the download can report. No path, no title.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
@@ -370,7 +385,13 @@ pub struct DownloadResult {
 /// (docs/03, "Abrir o app", step 2).
 #[tauri::command]
 pub async fn notes_list(copy: State<'_, CopyState>) -> Result<Listing, ()> {
-    Ok(copy.0.lock().await.list())
+    Ok(copy.copy.list())
+}
+
+/// The text of a note, from the local copy. The error says nothing else.
+#[tauri::command]
+pub async fn note_open(copy: State<'_, CopyState>, path: String) -> Result<String, ()> {
+    copy.copy.note_body(&path).map_err(|_| ())
 }
 
 /// Brings the notes folder into the local copy (docs/03, steps 3 and 4),
@@ -390,8 +411,8 @@ pub async fn notes_download(
         credentials.server, credentials.login_name, folder
     );
     let client = Client::connect(net::client(), &credentials, &folder_path).await?;
-    let copy = copy.0.lock().await;
-    let summary = download::download_all(&client, &copy, &source, |p| {
+    let _changing = copy.changing.lock().await;
+    let summary = download::download_all(&client, &copy.copy, &source, |p| {
         let _ = on_progress.send(p);
     })
     .await
@@ -427,6 +448,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         folders_list,
         notes_folder_choose,
         notes_list,
+        note_open,
         notes_download
     ])
 }
@@ -468,9 +490,9 @@ mod tests {
             .unwrap();
         let local = LocalCopy::open(dir.join("notas")).unwrap();
         local.write("Casa/Reforma.md", b"pintar").unwrap();
-        let copy = CopyState(tokio::sync::Mutex::new(local));
+        let copy = CopyState::new(local);
         erase_account(&settings, &copy).await.unwrap();
-        assert!(!copy.0.lock().await.exists("Casa/Reforma.md"));
+        assert!(!copy.copy.exists("Casa/Reforma.md"));
         assert_eq!(settings.get(), Settings::default());
         std::fs::remove_dir_all(dir).unwrap();
     }

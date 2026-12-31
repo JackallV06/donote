@@ -1,0 +1,475 @@
+/* Main screen (docs/06-ui.md, sections 1 and 7; measures from
+   docs/telas/html/App-13-PrincipalClaro.html). Motion comes from motion.css. */
+
+.app {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  line-height: 1.4;
+  background: var(--bg-list);
+}
+
+/* ---------- Sidebar ---------- */
+.side {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+  background: var(--bg-sidebar);
+  view-transition-name: dn-side;
+}
+
+/* macOS: room for the three window buttons, and a place to drag the window. */
+.side-drag {
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  /* Room for the focus outline inside the clipped area. */
+  margin: 0 -4px;
+  padding: 0 4px 4px;
+  overflow: hidden auto;
+}
+
+.side .nav {
+  flex-shrink: 0;
+}
+
+.side .nav > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.side .nav.on > svg {
+  color: var(--accent-text);
+}
+
+.side .nav .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side [role="treeitem"] + [role="treeitem"] {
+  margin-top: 1px;
+}
+
+/* The arrow is 12 px; the click area around it is 24 px (WCAG 2.5.8). */
+.side .chev {
+  box-sizing: content-box;
+  margin: 0 -6px;
+  padding: 6px;
+}
+
+.side .chev-space {
+  width: 12px;
+  flex-shrink: 0;
+}
+
+.cnt {
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.sect {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 4px 4px 10px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.side-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px 4px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.side-foot .account {
+  flex: 1;
+  min-width: 0;
+}
+
+.side-foot .account > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-foot .host {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.side-foot .place {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.side-foot .ib:hover {
+  background: var(--hover);
+}
+
+.side-resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  z-index: 1;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.side-resizer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* ---------- List ---------- */
+.list {
+  flex: 1 1 300px;
+  min-width: 300px;
+  max-width: 340px;
+  view-transition-name: dn-list;
+}
+
+.list,
+.list-drawer {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 0 0;
+  border-right: 1px solid var(--border);
+  background: var(--bg-list);
+}
+
+.list-drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 50;
+  width: 320px;
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+/* The editor behind the layer dims (docs/13, "Lista em sobreposição"). */
+.list-overlay {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 49;
+  background: var(--overlay);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-fast) var(--e-exit);
+}
+
+.list-overlay[data-state="open"] {
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity var(--d-base) var(--e-enter);
+}
+
+.lh {
+  padding: 4px 16px 10px 18px;
+}
+
+.lh h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lh .sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.items {
+  flex: 1;
+  min-height: 0;
+  padding: 1px 10px 12px;
+  overflow: hidden auto;
+}
+
+.items:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.items-all {
+  position: relative;
+}
+
+.item {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.item:hover {
+  background: var(--hover-list);
+}
+
+.item.on {
+  background: var(--selected);
+  box-shadow: 0 0 0 1px var(--selected-ring);
+}
+
+.item .t {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item .snip {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.item .meta {
+  min-height: 16px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* Up to 300 ms nothing changes on the screen (docs/06, "Carregamento"). */
+.skeletons {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 10px;
+  visibility: hidden;
+  animation: skeletons-show 0s 300ms forwards;
+}
+
+.skeletons > div {
+  height: 88px;
+  border-radius: 10px;
+  background: var(--hover-list);
+}
+
+@keyframes skeletons-show {
+  to {
+    visibility: visible;
+  }
+}
+
+/* ---------- Empty states ---------- */
+.empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+}
+
+.empty svg {
+  color: var(--text-subtle);
+}
+
+.empty p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ---------- Editor ---------- */
+.main {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-editor);
+  view-transition-name: dn-editor;
+}
+
+.tb {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 28px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+
+/* macOS: the window buttons sit over the toolbar when it comes first. */
+.app[data-mac][data-first="editor"] .tb {
+  padding-left: 84px;
+}
+
+.show-list {
+  margin-left: -8px;
+}
+
+.crumb {
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.crumb:last-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.crumb:not(:last-child)::after {
+  content: "/" / "";
+  margin-left: 6px;
+  color: var(--text-subtle);
+}
+
+.main .banner {
+  margin: 16px 28px 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  outline: none;
+  view-transition-name: dn-article;
+}
+
+.art {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 36px 32px 28px;
+}
+
+.h1n {
+  margin: 0;
+  font-family: var(--font-note);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.h1n.untitled {
+  color: var(--text-subtle);
+}
+
+.edited {
+  min-height: 24px;
+  margin-top: 12px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 24px;
+  text-align: right;
+}
+
+.art .body {
+  margin-top: 22px;
+}
+
+/* The note scrolls with its title; CodeMirror's own scroller stays out. */
+.art .cm-editor .cm-scroller {
+  overflow: visible;
+}
+
+.art .cm-editor .cm-content {
+  padding: 0;
+}
+
+.art .cm-editor .cm-line {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+/* ---------- Status bar ---------- */
+.status {
+  height: 32px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 0 16px 0 28px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-editor);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status .status-swap,
+.status > [role="status"] {
+  display: flex;
+}
+
+.status .status-swap > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status .acc,
+.status .wrn,
+.status .dgr {
+  font-weight: 600;
+}
+
+.status .acc {
+  color: var(--accent-text);
+}
+
+.status .wrn {
+  color: var(--warning);
+}
+
+.status .dgr {
+  color: var(--danger);
+}
+
+.status .acc > span {
+  margin-left: -2px;
+}
+
+.status .total {
+  margin-left: auto;
+  view-transition-name: dn-statusr;
+}

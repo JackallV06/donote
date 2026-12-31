@@ -4,6 +4,11 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 
 ## [Não publicado]
 
+### Novidades
+- Tela principal, no lugar da tela provisória: cadernos à esquerda, lista de notas com o começo do texto e a data, e a nota aberta com a formatação. Segue o tema claro ou escuro do sistema.
+- Em janela estreita, a lista vira uma camada que abre pelo botão "Mostrar lista". ⌘\ (Ctrl+\) esconde a barra lateral, e ⌘⇧\ (Ctrl+Shift+\) deixa só a nota.
+- As notas podem ser abertas enquanto as outras ainda estão baixando.
+
 ### Segurança
 - A pasta das notas passa a dizer em que formato está, num arquivo pequeno e oculto (`.donote.json`). Se uma versão mais nova do DoNote mudar a pasta, a versão antiga avisa e não mexe nela (D76).
 

@@ -20,6 +20,9 @@
         "minWidth": 960,
         "minHeight": 640,
         "center": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 22 },
         "incognito": true,
         "zoomHotkeysEnabled": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-crash-reporter --disable-breakpad --disable-component-update --disable-background-networking --disable-domain-reliability --no-pings"

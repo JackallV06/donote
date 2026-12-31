@@ -77,7 +77,9 @@ export const commands = {
 	 * Notebooks and notes of the local copy, at once and without network
 	 * (docs/03, "Abrir o app", step 2).
 	 */
-	notesList: (options?: InvokeOptions) => __TAURI_INVOKE<Listing>("notes_list", undefined, options),
+	notesList: (options?: InvokeOptions) => __TAURI_INVOKE<Listing_Serialize>("notes_list", undefined, options),
+	/** The text of a note, from the local copy. The error says nothing else. */
+	noteOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("note_open", { path }, options),
 	/**
 	 * Brings the notes folder into the local copy (docs/03, steps 3 and 4),
 	 * sending "Baixando N de M notas…" progress on `on_progress`.
@@ -149,16 +151,56 @@ export type FolderItem = {
 };
 
 /**  A note of the local copy, as the list shows it. */
-export type ListedNote = {
+export type ListedNote = ListedNote_Serialize | ListedNote_Deserialize;
+
+/**  A note of the local copy, as the list shows it. */
+export type ListedNote_Deserialize = {
+	/**  Path in the Nextcloud folder: what identifies the note on the screen. */
+	path: string,
 	/**  Notebook path in the Nextcloud folder; empty at the root. */
 	notebook: string,
 	title: string,
 	tags: string[],
+	/**  The start of the text, without the syntax. */
+	snippet: string,
+	/**  `updated` of the front matter, as written there. */
+	updated?: string | null,
+	/**
+	 *  Last change of the file according to the Nextcloud (HTTP date): newer
+	 *  than `updated` when another app edited the note.
+	 */
+	modified?: string | null,
 };
 
-export type Listing = {
+/**  A note of the local copy, as the list shows it. */
+export type ListedNote_Serialize = {
+	/**  Path in the Nextcloud folder: what identifies the note on the screen. */
+	path: string,
+	/**  Notebook path in the Nextcloud folder; empty at the root. */
+	notebook: string,
+	title: string,
+	tags: string[],
+	/**  The start of the text, without the syntax. */
+	snippet: string,
+	/**  `updated` of the front matter, as written there. */
+	updated: string | null,
+	/**
+	 *  Last change of the file according to the Nextcloud (HTTP date): newer
+	 *  than `updated` when another app edited the note.
+	 */
+	modified: string | null,
+};
+
+export type Listing = Listing_Serialize | Listing_Deserialize;
+
+export type Listing_Deserialize = {
 	notebooks: string[],
-	notes: ListedNote[],
+	notes: ListedNote_Deserialize[],
+};
+
+export type Listing_Serialize = {
+	notebooks: string[],
+	notes: ListedNote_Serialize[],
 };
 
 /**  Errors the screen can show. They carry no secret. */

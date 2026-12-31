@@ -9,3 +9,4 @@ pub mod document;
 pub mod file_name;
 pub mod folder;
 pub mod format;
+pub mod snippet;

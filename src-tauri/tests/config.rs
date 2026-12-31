@@ -31,6 +31,16 @@ fn window_title_is_always_donote() {
 }
 
 #[test]
+fn mac_window_buttons_sit_on_the_sidebar() {
+    // docs/06-ui.md, section 1. The title is still "DoNote" for the system
+    // (rule 6); only its drawing over the sidebar is off. macOS only.
+    let cfg = config();
+    let main = main_window(&cfg);
+    assert_eq!(main["titleBarStyle"], "Overlay");
+    assert_eq!(main["hiddenTitle"], true);
+}
+
+#[test]
 fn every_window_is_incognito() {
     let cfg = config();
     for w in cfg["app"]["windows"].as_array().unwrap() {
@@ -95,6 +105,12 @@ fn release_csp_allows_only_the_app_itself() {
         csp["connect-src"], "ipc: http://ipc.localhost",
         "the webview never talks to the network (rule 2)"
     );
+}
+
+#[test]
+fn the_page_has_a_style_tag_for_the_editor_nonce() {
+    // Without it the CSP blocks the styles of the editor (docs/03).
+    assert!(include_str!("../../index.html").contains("<style></style>"));
 }
 
 #[test]

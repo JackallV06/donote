@@ -85,6 +85,7 @@ struct RemoteNote {
     path: DavPath,
     key: String,
     etag: Option<String>,
+    modified: Option<String>,
 }
 
 /// Brings the folder `source` (server, user and folder) into `copy`,
@@ -122,9 +123,13 @@ pub async fn download_all(
     let seen: BTreeSet<String> = notes.iter().map(|n| n.key.clone()).collect();
     let mut to_fetch = Vec::new();
     for note in notes {
-        let known = state.files.get(&note.key);
+        let known = state.files.get_mut(&note.key);
         let unchanged = note.etag.is_some()
-            && known.is_some_and(|t| t.etag == note.etag && copy.exists(&t.local));
+            && known.is_some_and(|t| {
+                // A copy made by v0.2 has no dates yet.
+                t.modified.clone_from(&note.modified);
+                t.etag == note.etag && copy.exists(&t.local)
+            });
         if unchanged {
             summary.unchanged += 1;
             done += 1;
@@ -146,7 +151,15 @@ pub async fn download_all(
         copy.write(&local, &download.body)
             .map_err(|_| DownloadError::Disk)?;
         let etag = download.etag.map(|e| e.as_str().to_string()).or(note.etag);
-        state.files.insert(note.key, Tracked { local, etag });
+        let modified = note.modified;
+        state.files.insert(
+            note.key,
+            Tracked {
+                local,
+                etag,
+                modified,
+            },
+        );
         summary.downloaded += 1;
         done += 1;
         progress(Progress { done, total });
@@ -217,6 +230,7 @@ async fn walk(remote: &impl Remote) -> Result<Walk, DavError> {
                 Kind::Note => found.notes.push(RemoteNote {
                     key: entry.path.segments().join("/"),
                     etag: entry.etag.map(|e| e.as_str().to_string()),
+                    modified: entry.last_modified,
                     path: entry.path,
                 }),
                 Kind::Control => match remote.fetch(&entry.path).await {
