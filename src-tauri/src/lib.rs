@@ -36,7 +36,7 @@ pub fn run() {
             // The local copy of the notes (docs/04, D66).
             let notes_dir = app.path().app_data_dir()?.join("notas");
             let copy = store::LocalCopy::open(notes_dir)?;
-            app.manage(commands::CopyState::new(copy));
+            app.manage(sync::SharedCopy::new(copy));
             #[cfg(feature = "canary")]
             canary::start(app.handle());
             Ok(())

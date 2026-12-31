@@ -60,6 +60,8 @@ O núcleo em Rust é dono dos dados: lê e grava a cópia local, fala com o Next
 7. 401: a senha de aplicativo foi revogada. O envio pausa e o app pede novo login, sem perder nada.
 8. 507: sem espaço no Nextcloud. Aviso claro; as alterações continuam na cópia local.
 
+Como está feito (cadernos, desde a 0.3-02): `store/notebooks.rs` aplica a mudança na cópia local e a põe numa fila em `.donote/state.json`; `sync/push.rs` envia a fila em ordem, e cada item sai dela só depois que o Nextcloud confirma. Todo item pode ser enviado de novo sem efeito dobrado, porque a resposta pode se perder. A troca é sempre "envia, depois baixa": o download só roda com a fila vazia, e uma mudança feita durante ele o interrompe e sobe primeiro. Trocar de pasta envia a fila antes; se a pasta antiga não existe mais, a fila segue para a nova.
+
 Como tudo é gravado na cópia local antes de subir, fechar o app ou perder a conexão nunca perde alterações.
 
 ## Conflitos

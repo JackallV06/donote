@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 import type { Listing } from "../../ipc/bindings";
-import { changedAt, elapsed, listFits, notesOf, shortDate, visibleTree } from "./model";
+import {
+  changedAt,
+  contentsOf,
+  destinations,
+  dropOf,
+  elapsed,
+  listFits,
+  localTimestamp,
+  notesOf,
+  remap,
+  shortDate,
+  visibleTree,
+} from "./model";
 import { note } from "./testNote";
 
 const LISTING: Listing = {
@@ -12,6 +24,8 @@ const LISTING: Listing = {
     note("Projetos-2/x.md"),
     note("Projetos/DoNote/Ideias.md", { modified: "Wed, 16 Dec 2026 17:00:00 GMT" }),
   ],
+  order: {},
+  pending: 0,
 };
 
 describe("notebook tree", () => {
@@ -43,6 +57,61 @@ it("notebooks side by side align, and nobody has room for an arrow in vain (App-
     ["DoNote", false],
     ["Projetos-2", true],
   ]);
+});
+
+describe("changes to the notebooks", () => {
+  const top = ["água", "Pessoal", "Projetos", "Projetos-2"];
+
+  it("the manual order comes first, and what it does not know last", () => {
+    const listing = { ...LISTING, order: { "": ["Projetos", "Sumiu", "água"] } };
+    const names = visibleTree(listing, new Set()).map((i) => i.name);
+    expect(names).toEqual(["Projetos", "água", "Pessoal", "Projetos-2"]);
+  });
+
+  it("dropping between two notebooks changes the order", () => {
+    expect(dropOf(LISTING, "Projetos-2", "água", "before")).toEqual({
+      parent: "",
+      order: ["Projetos-2", "água", "Pessoal", "Projetos"],
+    });
+    expect(dropOf(LISTING, "água", "Pessoal", "after")).toEqual({
+      parent: "",
+      order: ["Pessoal", "água", "Projetos", "Projetos-2"],
+    });
+    expect(dropOf(LISTING, "Pessoal/Casa", "Projetos", "before")).toEqual({
+      parent: "",
+      order: ["água", "Pessoal", "Casa", "Projetos", "Projetos-2"],
+    });
+  });
+
+  it("dropping on a notebook goes inside; where it is or into itself, nothing", () => {
+    expect(dropOf(LISTING, "água", "Pessoal", "inside")).toEqual({
+      parent: "Pessoal",
+      order: null,
+    });
+    expect(dropOf(LISTING, "Pessoal/Casa", "Pessoal", "inside")).toBeNull();
+    expect(dropOf(LISTING, "Pessoal", "Pessoal/Casa", "inside")).toBeNull();
+    expect(dropOf(LISTING, "Pessoal", "Pessoal", "before")).toBeNull();
+    expect(dropOf(LISTING, "água", "Pessoal", "before")).toBeNull();
+    expect(top).toEqual(visibleTree(LISTING, new Set()).map((i) => i.name));
+  });
+
+  it("a name that starts like another is not inside it", () => {
+    expect(remap("Projetos/DoNote", "Projetos", "Trabalho")).toBe("Trabalho/DoNote");
+    expect(remap("Projetos-2", "Projetos", "Trabalho")).toBe("Projetos-2");
+    expect(destinations(LISTING, "Projetos").map((i) => i.path)).toEqual([
+      "água",
+      "Pessoal",
+      "Pessoal/Casa",
+      "Projetos-2",
+    ]);
+    expect(contentsOf(LISTING, "Projetos")).toEqual({ notes: 1, inside: ["DoNote"] });
+  });
+
+  it("writes the date with the local offset", () => {
+    const written = localTimestamp(new Date(1_767_225_600_000));
+    expect(written).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
+    expect(Date.parse(written)).toBe(1_767_225_600_000);
+  });
 });
 
 describe("notes of a view", () => {

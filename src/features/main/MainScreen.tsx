@@ -8,12 +8,13 @@ import { FileText, PanelLeft } from "lucide-react";
 import { commands } from "../../ipc/bindings";
 import { t } from "../../i18n";
 import { withViewTransition } from "../../lib/motion";
-import { hasCommand, isMac, shortcut } from "../../lib/platform";
+import { hasCommand, hasCommandAlt, isMac, shortcut } from "../../lib/platform";
 import { WindowDrag } from "../../components/WindowDrag";
 import { FolderStep } from "../firstUse/steps/FolderStep";
 import { listFits, notesOf, SIDEBAR } from "./model";
 import { NoteEditor } from "./NoteEditor";
 import { NoteList } from "./NoteList";
+import type { Naming } from "./NotebookTree";
 import { Sidebar } from "./Sidebar";
 import { StatusBar, SyncBanner, useNow } from "./SyncStatus";
 import { useMain } from "./store";
@@ -49,6 +50,7 @@ export function MainScreen({
   const [sidebarShown, setSidebarShown] = useState(true);
   const [focusMode, setFocusMode] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [naming, setNaming] = useState<Naming | null>(null);
   const [choosingFolder, setChoosingFolder] = useState(false);
 
   useEffect(() => {
@@ -87,12 +89,18 @@ export function MainScreen({
       Digit3: focusEditor,
     };
     const toggleFocus = () => withViewTransition(() => setFocusMode((on) => !on), "vt-focus");
+    const newNotebook = () => {
+      setFocusMode(false);
+      setSidebarShown(true);
+      setNaming({ kind: "new", parent: "" });
+    };
     const onKeyDown = (event: KeyboardEvent) => {
       // By the physical key (D45); the ABNT2 keyboard has a second backslash.
       const code = event.code === "IntlBackslash" ? "Backslash" : event.code;
       let action: (() => void) | undefined;
       if (hasCommand(event)) action = actions[code];
       else if (hasCommand(event, true) && code === "Backslash") action = toggleFocus;
+      else if (hasCommandAlt(event) && code === "KeyN") action = newNotebook;
       else if (event.key === "Escape" && focusMode && !event.defaultPrevented) action = toggleFocus;
       if (!action) return;
       event.preventDefault();
@@ -165,6 +173,8 @@ export function MainScreen({
           }}
           onToggle={toggleNotebook}
           onResize={setSidebarWidth}
+          naming={naming}
+          onNaming={setNaming}
         />
       )}
       {showList && (
@@ -213,7 +223,7 @@ export function MainScreen({
             )}
           </div>
         )}
-        <StatusBar sync={sync} notes={listing?.notes.length ?? 0} />
+        <StatusBar sync={sync} notes={listing?.notes.length ?? 0} pending={listing?.pending ?? 0} />
       </main>
       {!fits && !focusMode && (
         <div

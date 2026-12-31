@@ -31,7 +31,7 @@
 - Árvore com profundidade livre. A interface recua cada nível em 16 px e corta nomes longos com reticências.
 - Criar, renomear, mover (arrastando ou por "Mover para…") e excluir.
 - Excluir caderno com notas: o diálogo diz quantas notas e subcadernos vão para a lixeira e pede confirmação.
-- Ordem alfabética por padrão; o usuário pode reordenar arrastando (campo `order`).
+- Ordem alfabética por padrão; o usuário pode reordenar arrastando. A ordem vale só neste computador e fica na cópia local (D79).
 - Uma pasta nova nasce com um caderno "Notas". Nenhuma nota fica sem caderno: nota criada fora de um caderno vai para "Notas".
 - A contagem ao lado do nome ignora notas na lixeira.
 

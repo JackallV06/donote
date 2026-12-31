@@ -81,10 +81,21 @@ export const commands = {
 	/** The text of a note, from the local copy. The error says nothing else. */
 	noteOpen: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("note_open", { path }, options),
 	/**
-	 * Brings the notes folder into the local copy (docs/03, steps 3 and 4),
-	 * sending "Baixando N de M notas…" progress on `on_progress`.
+	 * Sends what changed here, then brings what changed in the Nextcloud
+	 * (docs/03, "Abrir e carregar"), with "Baixando N de M notas…" progress on
+	 * `on_progress`.
 	 */
-	notesDownload: (onProgress: Channel<Progress>, options?: InvokeOptions) => __TAURI_INVOKE<DownloadResult>("notes_download", { onProgress }, options),
+	notesSync: (onProgress: Channel<Progress>, options?: InvokeOptions) => __TAURI_INVOKE<DownloadResult>("notes_sync", { onProgress }, options),
+	/** These change only the local copy; `notes_sync` sends (docs/03, "Salvar"). */
+	notebookCreate: (parent: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<NotebookChange_Serialize>("notebook_create", { parent, name }, options),
+	notebookRename: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<NotebookChange_Serialize>("notebook_rename", { path, name }, options),
+	/**
+	 * `order`: the names in `parent` as they were left, when the notebook was
+	 * dropped between two others.
+	 */
+	notebookMove: (path: string, parent: string, order: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<NotebookChange_Serialize>("notebook_move", { path, parent, order }, options),
+	/** `at`: now, in the local time of the user (`2026-12-15T17:20:40-03:00`). */
+	notebookTrash: (path: string, at: string, options?: InvokeOptions) => __TAURI_INVOKE<NotebookChange_Serialize>("notebook_trash", { path, at }, options),
 };
 
 /** Built-in Tauri events */
@@ -196,11 +207,19 @@ export type Listing = Listing_Serialize | Listing_Deserialize;
 export type Listing_Deserialize = {
 	notebooks: string[],
 	notes: ListedNote_Deserialize[],
+	/**  Manual order inside each notebook, by name (`State::order`). */
+	order: { [key in string]: string[] },
+	/**  Changes waiting to be sent. */
+	pending: number,
 };
 
 export type Listing_Serialize = {
 	notebooks: string[],
 	notes: ListedNote_Serialize[],
+	/**  Manual order inside each notebook, by name (`State::order`). */
+	order: { [key in string]: string[] },
+	/**  Changes waiting to be sent. */
+	pending: number,
 };
 
 /**  Errors the screen can show. They carry no secret. */
@@ -214,6 +233,27 @@ export type LoginInfo = {
 	loginName: string,
 	remembered: boolean,
 };
+
+/**  A notebook after a change: where it is now, and the list as it became. */
+export type NotebookChange = NotebookChange_Serialize | NotebookChange_Deserialize;
+
+/**  A notebook after a change: where it is now, and the list as it became. */
+export type NotebookChange_Deserialize = {
+	path: string,
+	listing: Listing_Deserialize,
+};
+
+/**  A notebook after a change: where it is now, and the list as it became. */
+export type NotebookChange_Serialize = {
+	path: string,
+	listing: Listing_Serialize,
+};
+
+export type NotebookError = 
+/**  Nothing usable is left of the name. */
+{ kind: "InvalidName" } | { kind: "NotFound" } | 
+/**  A notebook does not go inside itself. */
+{ kind: "InsideItself" } | { kind: "Disk" };
 
 /**  "Baixando 120 de 312 notas…" (docs/07, "Tempo de espera"). */
 export type Progress = {
@@ -272,7 +312,9 @@ export type SyncError = { kind: "NotLoggedIn" } | { kind: "NoFolder" } | { kind:
 /**  docs/05: the notes folder was renamed or deleted in the Nextcloud. */
 { kind: "FolderNotFound" } | 
 /**  docs/14, section 4: a newer DoNote changed the folder. */
-{ kind: "NewerFormat" } | { kind: "Disk" } | { kind: "Unexpected" };
+{ kind: "NewerFormat" } | 
+/**  There are changes waiting for another account or folder. */
+{ kind: "OtherFolder" } | { kind: "Disk" } | { kind: "Unexpected" };
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

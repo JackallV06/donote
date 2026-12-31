@@ -40,9 +40,16 @@ export function isBlockedBrowserShortcut(code: string, m: Mods): boolean {
   return false;
 }
 
+/**
+ * Marks what opens a menu of the app. Radix opens it only when nobody stopped
+ * the event before, so there the browser's menu is turned off last.
+ */
+const OWN_MENU = "[data-own-menu]";
+
 export function installBrowserGuards(target: Window): () => void {
   const onContextMenu = (event: MouseEvent) => {
-    event.preventDefault();
+    const opensOurs = event.target instanceof Element && event.target.closest(OWN_MENU);
+    if (!opensOurs || event.eventPhase !== Event.CAPTURING_PHASE) event.preventDefault();
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -57,10 +64,12 @@ export function installBrowserGuards(target: Window): () => void {
   };
 
   target.addEventListener("contextmenu", onContextMenu, { capture: true });
+  target.addEventListener("contextmenu", onContextMenu);
   target.addEventListener("keydown", onKeyDown, { capture: true });
 
   return () => {
     target.removeEventListener("contextmenu", onContextMenu, { capture: true });
+    target.removeEventListener("contextmenu", onContextMenu);
     target.removeEventListener("keydown", onKeyDown, { capture: true });
   };
 }

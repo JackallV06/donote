@@ -11,6 +11,8 @@ export type View = { kind: "all" } | { kind: "notebook"; path: string };
 export interface TreeItem {
   path: string;
   name: string;
+  /** Path of the notebook it is in; empty at the top. */
+  parent: string;
   /** 1 at the top, as in `aria-level`. */
   level: number;
   /** Notes in it and in the notebooks inside it (App-13). */
@@ -33,16 +35,38 @@ export function withAncestors(path: string): string[] {
   return parts.map((_, i) => parts.slice(0, i + 1).join(SEPARATOR));
 }
 
-function byName(a: string, b: string): number {
-  const [left, right] = [a.split(SEPARATOR), b.split(SEPARATOR)];
-  const at = left.findIndex((part, i) => part !== right[i]);
-  if (at === -1) return left.length - right.length;
-  if (right[at] === undefined) return 1;
-  return collator.compare(left[at] ?? "", right[at]) || (a < b ? -1 : 1);
+export function parentOf(path: string): string {
+  return path.slice(0, Math.max(0, path.lastIndexOf(SEPARATOR)));
 }
 
-/** The visible lines of the tree, in alphabetical order, parents first. */
-export function visibleTree(listing: Listing, expanded: ReadonlySet<string>): TreeItem[] {
+export function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf(SEPARATOR) + 1);
+}
+
+/** `path` after the notebook `from` became `to`. */
+export function remap(path: string, from: string, to: string): string {
+  return isInside(path, from) ? to + path.slice(from.length) : path;
+}
+
+/** Parents first; inside each, the manual order and then the alphabet. */
+function inOrder(order: Listing["order"]): (a: string, b: string) => number {
+  return (a, b) => {
+    const [left, right] = [a.split(SEPARATOR), b.split(SEPARATOR)];
+    const at = left.findIndex((part, i) => part !== right[i]);
+    if (at === -1) return left.length - right.length;
+    const [one, other] = [left[at] ?? "", right[at]];
+    if (other === undefined) return 1;
+    const names = order[left.slice(0, at).join(SEPARATOR)] ?? [];
+    const place = (name: string) => {
+      const index = names.indexOf(name);
+      return index === -1 ? names.length : index;
+    };
+    return place(one) - place(other) || collator.compare(one, other) || (a < b ? -1 : 1);
+  };
+}
+
+/** The visible lines of the tree; without `expanded`, all of them. */
+export function visibleTree(listing: Listing, expanded?: ReadonlySet<string>): TreeItem[] {
   const paths = new Set(listing.notebooks.flatMap(withAncestors));
   const counts = new Map<string, number>();
   const parents = new Set<string>();
@@ -57,26 +81,79 @@ export function visibleTree(listing: Listing, expanded: ReadonlySet<string>): Tr
     withAncestors(path)
       .slice(0, -1)
       .forEach((p) => parents.add(p));
-  const parentOf = (path: string) => withAncestors(path).slice(0, -1).pop() ?? "";
   const withArrows = new Set([...parents].map(parentOf));
   return [...paths]
-    .sort(byName)
+    .sort(inOrder(listing.order))
     .filter((path) =>
       withAncestors(path)
         .slice(0, -1)
-        .every((p) => expanded.has(p)),
+        .every((p) => !expanded || expanded.has(p)),
     )
     .map((path) => {
       const parts = path.split(SEPARATOR);
       return {
         path,
-        name: parts[parts.length - 1] ?? path,
+        name: nameOf(path),
+        parent: parentOf(path),
         level: parts.length,
         count: counts.get(path) ?? 0,
         hasChildren: parents.has(path),
         arrowRoom: withArrows.has(parentOf(path)),
       };
     });
+}
+
+/** Where a dragged notebook would land on `over`. */
+export type DropZone = "before" | "inside" | "after";
+export interface Drop {
+  parent: string;
+  /** The names in `parent` after the drop; null when the order is as it was. */
+  order: string[] | null;
+}
+
+/** null when `path` cannot go there: into itself, or where it already is. */
+export function dropOf(listing: Listing, path: string, over: string, zone: DropZone): Drop | null {
+  if (isInside(over, path)) return null;
+  if (zone === "inside") return over === parentOf(path) ? null : { parent: over, order: null };
+  const parent = parentOf(over);
+  const before = visibleTree(listing)
+    .filter((item) => item.parent === parent)
+    .map((item) => item.name);
+  const name = nameOf(path);
+  const moving = parentOf(path) !== parent;
+  // Moving in beside one of the same name: the core gives it another.
+  const order = before.filter((n) => n !== name || nameOf(over) === n);
+  order.splice(order.indexOf(nameOf(over)) + (zone === "after" ? 1 : 0), 0, name);
+  if (!moving && order.every((n, i) => n === before[i])) return null;
+  return { parent, order };
+}
+
+/** Where "Mover para…" can take a notebook: not into itself. */
+export function destinations(listing: Listing, path: string): TreeItem[] {
+  return visibleTree(listing).filter((item) => !isInside(item.path, path));
+}
+
+/** Without accents and case, as the search will be (docs/03, "Busca"). */
+export function plain(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/** What goes to the trash with a notebook. */
+export function contentsOf(listing: Listing, path: string): { notes: number; inside: string[] } {
+  return {
+    notes: listing.notes.filter((n) => isInside(n.notebook, path)).length,
+    inside: visibleTree(listing)
+      .filter((item) => item.path !== path && isInside(item.path, path))
+      .map((item) => item.name),
+  };
+}
+
+/** Now, as the notes write it: "2026-12-15T17:20:40-03:00". */
+export function localTimestamp(date: Date): string {
+  const offset = -date.getTimezoneOffset();
+  const [hours, minutes] = [Math.floor(Math.abs(offset) / 60), Math.abs(offset) % 60];
+  const shifted = new Date(date.getTime() + offset * MINUTE).toISOString().slice(0, 19);
+  return `${shifted}${offset < 0 ? "-" : "+"}${pad(hours)}:${pad(minutes)}`;
 }
 
 function time(text: string | null | undefined): number {

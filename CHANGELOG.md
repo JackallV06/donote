@@ -7,6 +7,8 @@ Todas as mudanças do DoNote, escritas para o dono. Modelo Keep a Changelog; ver
 ### Novidades
 - Tela principal, no lugar da tela provisória: cadernos à esquerda, lista de notas com o começo do texto e a data, e a nota aberta com a formatação. Segue o tema claro ou escuro do sistema.
 - Em janela estreita, a lista vira uma camada que abre pelo botão "Mostrar lista". ⌘\ (Ctrl+\) esconde a barra lateral, e ⌘⇧\ (Ctrl+Shift+\) deixa só a nota.
+- Cadernos: criar ("+" ou Ctrl+Alt+N; ⌘⌥N no Mac), renomear (F2), mover ("Mover para…" ou arrastando), mudar a ordem e excluir. Excluir leva as notas para a lixeira e diz quantas são.
+- As mudanças nos cadernos valem na hora, mesmo sem internet, e sobem ao Nextcloud quando a conexão volta. A barra de status mostra quantas faltam enviar.
 - As notas podem ser abertas enquanto as outras ainda estão baixando.
 
 ### Segurança

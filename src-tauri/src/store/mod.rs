@@ -11,6 +11,8 @@
 // First user: the download of story 0.2-04 and the list of 0.2-05.
 #![allow(dead_code)]
 
+pub mod notebooks;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Write};
@@ -21,6 +23,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::notes::document::Note;
 use crate::notes::snippet::snippet_of;
+
+use notebooks::Pending;
 
 const STATE_DIR: &str = ".donote";
 const STATE_FILE: &str = "state.json";
@@ -61,6 +65,13 @@ pub struct State {
     /// Which folder this is a copy of (server, user and folder).
     #[serde(default)]
     pub source: Option<String>,
+    /// Changes the Nextcloud does not have yet, oldest first.
+    #[serde(default)]
+    pub pending: Vec<Pending>,
+    /// Manual order of the notebooks inside each one (`""` is the top), by
+    /// name; one that is not here comes last. Only of this computer (docs/04).
+    #[serde(default)]
+    pub order: BTreeMap<String, Vec<String>>,
 }
 
 impl Default for State {
@@ -70,6 +81,8 @@ impl Default for State {
             files: BTreeMap::new(),
             notebooks: BTreeSet::new(),
             source: None,
+            pending: Vec::new(),
+            order: BTreeMap::new(),
         }
     }
 }
@@ -152,6 +165,10 @@ pub struct ListedNote {
 pub struct Listing {
     pub notebooks: Vec<String>,
     pub notes: Vec<ListedNote>,
+    /// Manual order inside each notebook, by name (`State::order`).
+    pub order: BTreeMap<String, Vec<String>>,
+    /// Changes waiting to be sent.
+    pub pending: u32,
 }
 
 pub struct LocalCopy {
@@ -268,6 +285,8 @@ impl LocalCopy {
         Listing {
             notebooks: state.notebooks.into_iter().collect(),
             notes,
+            order: state.order,
+            pending: u32::try_from(state.pending.len()).unwrap_or(u32::MAX),
         }
     }
 

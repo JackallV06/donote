@@ -99,3 +99,63 @@
   left: 0;
   height: 32px;
 }
+
+/* Menus (docs/06-ui.md, section 7; Comp-25). */
+.pop {
+  z-index: 100;
+  border-radius: 12px;
+  background: var(--bg-raised);
+  box-shadow:
+    var(--shadow),
+    0 0 0 1px var(--border);
+}
+
+.menu {
+  --origin: var(--radix-context-menu-content-transform-origin);
+
+  min-width: 240px;
+  padding: 6px;
+}
+
+.mi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  outline: none;
+  font-size: 14px;
+  cursor: default;
+  user-select: none;
+}
+
+.mi > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.mi[data-highlighted],
+.mi[data-highlighted] > svg {
+  color: var(--accent-text);
+}
+
+.mi[data-highlighted] {
+  background: var(--accent-soft);
+}
+
+.mi.d,
+.mi.d > svg {
+  color: var(--danger);
+}
+
+.msep {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--border);
+}
+
+.btn.dng {
+  background: var(--danger);
+  color: var(--bg-editor);
+}

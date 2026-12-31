@@ -4,8 +4,9 @@
 //! Notebooks and notes are walked with PROPFIND (`Depth: 1`, folder by
 //! folder); a note whose ETag matches the local copy is not downloaded again;
 //! 8 downloads run at a time. What the DoNote does not recognize stays only in
-//! the Nextcloud (rule 3). A note gone from the Nextcloud leaves the local copy:
-//! in v0.2 nothing is edited here, so nothing unsent can be lost (rule 5).
+//! the Nextcloud (rule 3). A note gone from the Nextcloud leaves the local copy.
+//! Runs only with nothing pending (`push` goes first), so it never undoes or
+//! loses a change made here (rule 5).
 
 use std::collections::BTreeSet;
 use std::future::Future;
@@ -64,6 +65,9 @@ pub enum DownloadError {
     Remote(DavError),
     /// A newer DoNote changed the folder (docs/14, section 4).
     NewerFormat,
+    /// The copy has changes to send to another folder: it is not emptied
+    /// (rule 5).
+    OtherFolder,
     Disk,
 }
 
@@ -104,11 +108,15 @@ pub async fn download_all(
     } = walk(remote).await?;
     let mut state = copy.state();
     if state.source.as_deref() != Some(source) {
+        if !state.pending.is_empty() {
+            return Err(DownloadError::OtherFolder);
+        }
         for tracked in std::mem::take(&mut state.files).into_values() {
             copy.remove(&tracked.local)
                 .map_err(|_| DownloadError::Disk)?;
         }
         state.notebooks.clear();
+        state.order.clear();
         state.source = Some(source.to_string());
         copy.save_state(&state).map_err(|_| DownloadError::Disk)?;
     }

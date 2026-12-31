@@ -38,7 +38,14 @@
 }
 
 .side .nav {
+  position: relative;
   flex-shrink: 0;
+  user-select: none;
+}
+
+/* The target answers in the same frame (docs/13, "Item arrastado"). */
+.side .nav[data-drop] {
+  transition: none;
 }
 
 .side .nav > svg {
@@ -58,7 +65,7 @@
   white-space: nowrap;
 }
 
-.side [role="treeitem"] + [role="treeitem"] {
+.side [role="tree"] > * + * {
   margin-top: 1px;
 }
 
@@ -79,6 +86,129 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+}
+
+.sect .name {
+  flex: 1;
+}
+
+.sect .ib {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+/* Where a dragged notebook would land (docs/06, "Itens da barra lateral"). */
+.side .nav[data-drop="inside"] {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.side .nav[data-drop]:not([data-drop="inside"])::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.side .nav[data-drop="before"]::after {
+  top: -1.5px;
+}
+
+.side .nav[data-drop="after"]::after {
+  bottom: -1.5px;
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 300;
+  max-width: 220px;
+  height: 32px;
+  margin: 8px 0 0 12px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--bg-raised);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.side .naming,
+.side .naming:hover {
+  background: var(--bg-raised);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.side .naming input {
+  user-select: text;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+
+.dlg .search {
+  margin-bottom: 10px;
+}
+
+.dlg .search > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.destinations {
+  max-height: 280px;
+  margin-bottom: 20px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.destinations .nav + .nav {
+  margin-top: 1px;
+}
+
+.destinations .nav > svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.destinations .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.destinations input {
+  position: absolute;
+  opacity: 0;
+}
+
+.destinations .nav:has(:checked) {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.destinations .nav:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+
+.destinations .nav:has(:disabled) {
+  background: transparent;
+  color: var(--text-muted);
+  cursor: default;
 }
 
 .sect {

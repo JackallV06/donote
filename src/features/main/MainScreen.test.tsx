@@ -18,6 +18,8 @@ const LISTING: Listing = {
     note("Projetos/DoNote/Atalhos.md", { updated: "2026-12-14T17:20:40-03:00" }),
     note("Pessoal/Agenda.md", { updated: "2026-12-13T17:20:40-03:00" }),
   ],
+  order: {},
+  pending: 0,
 };
 
 type Handlers = Record<string, (args: Record<string, unknown>) => unknown>;
@@ -28,7 +30,7 @@ function ipc(handlers: Handlers = {}) {
   const all: Handlers = {
     notes_list: () => LISTING,
     session_restore: () => SESSION,
-    notes_download: () => ({ downloaded: 0, removed: 0 }),
+    notes_sync: () => ({ downloaded: 0, removed: 0 }),
     note_open: ({ path }) => `Texto de ${String(path)}\n- [ ] tarefa`,
     settings_open: () => null,
     ...handlers,
@@ -56,7 +58,7 @@ const titles = () =>
     .getAllByRole("option")
     .map((o) => o.querySelector(".t")?.textContent);
 const failWith = (kind: string) => ({
-  notes_download: () => {
+  notes_sync: () => {
     throw { kind };
   },
 });
@@ -75,7 +77,7 @@ afterEach(() => {
 
 describe("main screen (0.3-01)", () => {
   it("opens from the local copy with every note, before the Nextcloud answers", async () => {
-    ipc({ notes_download: () => new Promise(() => undefined) });
+    ipc({ notes_sync: () => new Promise(() => undefined) });
     show();
     expect(await screen.findByRole("heading", { name: "Todas as notas" })).toBeTruthy();
     expect(titles()).toEqual(["Ideias", "Atalhos", "Agenda"]);
@@ -146,13 +148,13 @@ describe("main screen (0.3-01)", () => {
     let arrived = false;
     ipc({
       notes_list: () => (arrived ? LISTING : { notebooks: [], notes: [] }),
-      notes_download: ({ onProgress }) => {
+      notes_sync: ({ onProgress }) => {
         send = (onProgress as { onmessage: (p: unknown) => void }).onmessage;
         return new Promise(() => undefined);
       },
     });
     show();
-    await waitFor(() => expect(calls).toContain("notes_download"));
+    await waitFor(() => expect(calls).toContain("notes_sync"));
     // Not "ready" while the notes are still coming.
     expect(screen.queryByText("Sua pasta de notas está pronta.")).toBeNull();
     arrived = true;
@@ -168,7 +170,7 @@ describe("main screen (0.3-01)", () => {
     ipc({
       notes_list: () => listing,
       note_open: () => text,
-      notes_download: () => new Promise((resolve) => (finish = () => resolve({}))),
+      notes_sync: () => new Promise((resolve) => (finish = () => resolve({}))),
     });
     show();
     await userEvent.click(await screen.findByText("Ideias"));
@@ -224,7 +226,7 @@ describe("state of the exchange with the Nextcloud", () => {
       await screen.findByText("Entre no Nextcloud para enviar e receber alterações."),
     ).toBeTruthy();
     expect(titles()).toHaveLength(3);
-    expect(calls).not.toContain("notes_download");
+    expect(calls).not.toContain("notes_sync");
     ipc({
       login_start: () => {
         throw { kind: "Cancelled" };

@@ -303,6 +303,23 @@ impl Client {
         }
     }
 
+    /// Renames or moves a file or folder, never over something else (412
+    /// then). Without `If-Match`: the Nextcloud refuses it on folders.
+    pub async fn rename(&self, from: &DavPath, to: &DavPath) -> Result<(), DavError> {
+        if from.is_root() || to.is_root() {
+            return Err(DavError::Forbidden);
+        }
+        let request = self
+            .request(Method::from_bytes(b"MOVE").expect("method"), from)
+            .header("Destination", self.url(to))
+            .header("Overwrite", "F");
+        let response = self.send(request).await?;
+        match response.status() {
+            StatusCode::CREATED | StatusCode::NO_CONTENT => Ok(()),
+            s => Err(from_status(s.as_u16())),
+        }
+    }
+
     /// Folders directly inside `path`, by name, without hidden ones
     /// (Acesso-05).
     pub async fn list_folders(&self, path: &DavPath) -> Result<Vec<Entry>, DavError> {

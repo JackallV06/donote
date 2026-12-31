@@ -4,7 +4,14 @@
  * Comp-24).
  */
 import { useEffect, useState } from "react";
-import { CloudCheck, CloudDownload, CloudOff, Info, TriangleAlert } from "lucide-react";
+import {
+  CloudCheck,
+  CloudDownload,
+  CloudOff,
+  CloudUpload,
+  Info,
+  TriangleAlert,
+} from "lucide-react";
 import type { SyncError } from "../../ipc/bindings";
 import { t, type MessageKey } from "../../i18n";
 import { elapsed } from "./model";
@@ -31,7 +38,18 @@ const FAILED: Partial<Record<SyncError["kind"], { tone: string; text: MessageKey
   Unauthorized: { tone: "dgr", text: "sync.revoked" },
 };
 
-function State({ sync }: { sync: Sync }) {
+const plural = (key: "sync.sending" | "sync.waiting", count: number) =>
+  count === 1 ? t(`${key}.one`) : t(`${key}.many`, { count: count.toLocaleString("pt-BR") });
+
+function State({ sync, pending }: { sync: Sync; pending: number }) {
+  if (sync.state === "sending" && pending > 0) {
+    return (
+      <span>
+        <CloudUpload {...icon} />
+        {plural("sync.sending", pending)}
+      </span>
+    );
+  }
   if (sync.state === "downloading") {
     const { done, total } = sync.progress;
     return (
@@ -54,6 +72,15 @@ function State({ sync }: { sync: Sync }) {
     );
   }
   const failed = sync.state === "failed" ? FAILED[sync.error.kind] : undefined;
+  const offline = sync.state === "loggedOut" || failed?.text === "sync.offline";
+  if (offline && pending > 0) {
+    return (
+      <span className="wrn">
+        <CloudOff {...icon} />
+        {plural("sync.waiting", pending)}
+      </span>
+    );
+  }
   if (!failed) return null;
   const Icon = failed.text === "sync.offline" ? CloudOff : TriangleAlert;
   return (
@@ -70,13 +97,21 @@ function Ago({ at }: { at: number }) {
   return time ? <span aria-hidden>{t("sync.savedAgo", { time })}</span> : null;
 }
 
-export function StatusBar({ sync, notes }: { sync: Sync; notes: number }) {
+export function StatusBar({
+  sync,
+  notes,
+  pending,
+}: {
+  sync: Sync;
+  notes: number;
+  pending: number;
+}) {
   return (
     <footer className="status">
       <div role="status">
         {/* A new state fades in; the numbers in it change without motion. */}
         <div key={sync.state} className="status-swap">
-          <State sync={sync} />
+          <State sync={sync} pending={pending} />
         </div>
       </div>
       <span className="total">{countText(notes)}</span>
