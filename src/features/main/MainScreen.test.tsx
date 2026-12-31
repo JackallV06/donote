@@ -220,7 +220,9 @@ describe("state of the exchange with the Nextcloud", () => {
   it("login not remembered: the notes show and the login is offered", async () => {
     ipc({ session_restore: () => null });
     show();
-    expect(await screen.findByText("Entre no Nextcloud")).toBeTruthy();
+    expect(
+      await screen.findByText("Entre no Nextcloud para enviar e receber alterações."),
+    ).toBeTruthy();
     expect(titles()).toHaveLength(3);
     expect(calls).not.toContain("notes_download");
     ipc({
@@ -228,8 +230,8 @@ describe("state of the exchange with the Nextcloud", () => {
         throw { kind: "Cancelled" };
       },
     });
-    await userEvent.click(screen.getByRole("button", { name: "Entrar de novo" }));
-    expect(screen.getByText("Entre no Nextcloud")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(screen.getByText("Entre no Nextcloud para enviar e receber alterações.")).toBeTruthy();
   });
 
   it("invalid certificate: says it in the bar and in the strip", async () => {

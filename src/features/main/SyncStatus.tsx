@@ -102,7 +102,7 @@ function stripOf(sync: Sync, server: string, folder: string): Strip | null {
     return {
       tone: "i",
       text: t("sync.login"),
-      button: { label: "sync.loginAgain", action: "login" },
+      button: { label: "sync.loginButton", action: "login" },
     };
   }
   // Offline and with nothing waiting to go, the status bar is enough.
