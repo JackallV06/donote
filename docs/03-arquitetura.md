@@ -118,5 +118,5 @@ Medidas com 1.000 notas, servidor doméstico e conexão de 50 Mbps.
 - GitHub Actions gera o app para macOS (Apple Silicon e Intel) e Windows x64.
 - Identificador do app: `com.donote.desktop` (D54), registrado em `14-versoes.md`. Não muda depois, porque define a pasta de dados (configurações e cópia local) e o nome no keyring.
 - Windows: instalador NSIS por usuário, que não pede senha de administrador. A política de TI do trabalho permite instalar software pessoal (confirmado pelo dono em 15/12/2026). O app não tem assinatura de código no Windows na v1: o SmartScreen pode avisar na primeira instalação.
-- macOS: app sem assinatura da Apple na v1 (uso pessoal). Abre na primeira vez com clique direito, Abrir.
+- macOS: app sem certificado da Apple na v1 (uso pessoal), só com a assinatura local "ad-hoc", que os Macs com chip Apple exigem para apps baixados. Na primeira vez o macOS bloqueia: abrir o app, fechar o aviso e, em Ajustes do Sistema, Privacidade e Segurança, clicar em "Abrir Mesmo Assim". O clique direito, Abrir, deixou de funcionar no macOS 15.
 - Atualizações manuais na v1, sem verificação automática de versão nova (D50). Numeração, changelog e processo de release: `14-versoes.md`.

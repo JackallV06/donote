@@ -107,6 +107,13 @@ fn windows_installer_is_per_user() {
 }
 
 #[test]
+fn mac_app_has_an_ad_hoc_signature() {
+    // Without a sealed bundle, a Mac with an Apple chip may call the downloaded
+    // app damaged. "-" needs no Apple certificate (docs/03-arquitetura.md).
+    assert_eq!(config()["bundle"]["macOS"]["signingIdentity"], "-");
+}
+
+#[test]
 fn version_matches_cargo_package() {
     assert_eq!(config()["version"], env!("CARGO_PKG_VERSION"));
 }
