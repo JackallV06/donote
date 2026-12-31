@@ -103,6 +103,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Check the Mac app's ad-hoc signature
+        if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict --verbose=2 "src-tauri/target/${{ matrix.target }}/release/bundle/macos/DoNote.app"
       - name: Attach the installer to the draft
         shell: bash
         run: gh release upload "${{ needs.draft.outputs.tag }}" src-tauri/target/${{ matrix.target }}/release/bundle/${{ matrix.files }} --clobber

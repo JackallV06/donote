@@ -355,7 +355,7 @@ Cada história tem um código (`0.3-05` = entrega v0.3, história 5), usado nos 
 
 Em ordem de prioridade, a confirmar com o dono depois da 1.0:
 
-1. Assinatura e notarização da Apple, para o app abrir sem o "clique direito, Abrir".
+1. Assinatura e notarização da Apple, para o app abrir sem passar por Privacidade e Segurança.
 2. Importar arquivos JEX do Joplin.
 3. Certificado autoassinado com fixação na primeira conexão.
 4. Fórmulas (KaTeX) e diagramas (Mermaid).
